@@ -37,7 +37,7 @@ test('a review comment threads onto the pending edit its envelope names', async 
   const sheet = fromJson(StylesheetSchema, readFileSync('examples/stack-managed.style.json', 'utf8'));
   expect(pendingItems(sheet).map((i) => i.comments.length)).toEqual([2, 1, 1]);
 
-  const threads = await new GitForgePrBackend(forge, 'qtpi-bonding/archeglyph/1').fetchThreads();
+  const threads = await new GitForgePrBackend(forge, 'systematic-coder/archeglyph/1').fetchThreads();
   expect(threads.kind).toBe('ok');
 
   const after = pendingItems(mergeThreads(sheet, threads.kind === 'ok' ? threads.value.entries : []));

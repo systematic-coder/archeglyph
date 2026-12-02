@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 // Bundles the CLI into bin/archeglyph.js, the one committed file that
-// `npx github:qtpi-bonding/archeglyph` runs. The workspace packages are
+// `npx github:systematic-coder/archeglyph` runs. The workspace packages are
 // inlined; elkjs and web-worker stay external because elk locates its worker
 // file by `require.resolve` at run time, which a bundle cannot carry. They are
 // the root package's runtime dependencies, so the installer fetches them.

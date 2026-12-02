@@ -1,6 +1,6 @@
 # archeglyph
 
-[![Try the editor](https://img.shields.io/badge/try%20it-live%20editor-2ea9a0.svg)](https://qtpi-bonding.github.io/archeglyph/?gh=qtpi-bonding/archeglyph&path=examples/stack-managed.diag.json)
+[![Try the editor](https://img.shields.io/badge/try%20it-live%20editor-2ea9a0.svg)](https://systematic-coder.github.io/archeglyph/?gh=systematic-coder/archeglyph&path=examples/stack-managed.diag.json)
 [![License: MPL-2.0](https://img.shields.io/badge/License-MPL%202.0-blue.svg)](LICENSE)
 
 A diagram preparation system for node-and-edge graphs, with a visual editor.
@@ -9,12 +9,12 @@ agents and humans propose changes, comment, and annotate.
 
 The graph topology lives in one text file. The visual styling lives in a sidecar file. The tool deterministically renders an SVG you can commit to git and embed in PRs and docs.
 
-### → [Try the editor in your browser](https://qtpi-bonding.github.io/archeglyph/?gh=qtpi-bonding/archeglyph&path=examples/stack-managed.diag.json)
+### → [Try the editor in your browser](https://systematic-coder.github.io/archeglyph/?gh=systematic-coder/archeglyph&path=examples/stack-managed.diag.json)
 
 No install, no account. That link opens the diagram below — pulled from
 `examples/` in this repo — with its three proposed changes waiting for review.
 Everything runs in the page; nothing is uploaded. To edit your own files
-instead, open the editor with [no parameters](https://qtpi-bonding.github.io/archeglyph/)
+instead, open the editor with [no parameters](https://systematic-coder.github.io/archeglyph/)
 and pick them off disk.
 
 ![the editor with three proposed changes open for review](docs/img/editor-review.png)
@@ -74,7 +74,7 @@ There are two ways to run the CLI. Neither uses a package registry.
 downloads the repository and runs the committed bundle, `bin/archeglyph.js`:
 
 ```bash
-npx github:qtpi-bonding/archeglyph render \
+npx github:systematic-coder/archeglyph render \
   --diagram x.diag.json --style x.style.json --out x.svg
 ```
 
@@ -83,7 +83,7 @@ ones are cached. Pin a commit or tag for anything that has to stay
 reproducible:
 
 ```bash
-npx github:qtpi-bonding/archeglyph#<commit-or-tag> validate --diagram x.diag.json
+npx github:systematic-coder/archeglyph#<commit-or-tag> validate --diagram x.diag.json
 ```
 
 **From a clone**, to work on archeglyph itself. This needs
@@ -91,7 +91,7 @@ npx github:qtpi-bonding/archeglyph#<commit-or-tag> validate --diagram x.diag.jso
 directly, so there is no build step:
 
 ```bash
-git clone https://github.com/qtpi-bonding/archeglyph
+git clone https://github.com/systematic-coder/archeglyph
 cd archeglyph
 bun install
 ```
@@ -118,7 +118,7 @@ bun run dev:editor
 ```
 
 It serves locally at the address Vite prints. The same build is hosted at
-**<https://qtpi-bonding.github.io/archeglyph/>** if you would rather not clone
+**<https://systematic-coder.github.io/archeglyph/>** if you would rather not clone
 anything — it reads and writes files on your own machine through the File
 System Access API, so nothing you open is uploaded.
 

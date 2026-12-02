@@ -12,10 +12,10 @@ public:
   - SolidJS
   - Protobuf
   - elkjs
-  homepage: https://qtpi-bonding.github.io/archeglyph/?gh=qtpi-bonding/archeglyph&path=examples/stack-managed.diag.json
+  homepage: https://systematic-coder.github.io/archeglyph/?gh=systematic-coder/archeglyph&path=examples/stack-managed.diag.json
   links:
   - type: repo
-    url: https://github.com/qtpi-bonding/archeglyph
+    url: https://github.com/systematic-coder/archeglyph
   screenshots:
   - file: thumbnail.png
     alt: Blueprint-themed stack diagram rendered by archeglyph - Heroku and Django feeding four managed services

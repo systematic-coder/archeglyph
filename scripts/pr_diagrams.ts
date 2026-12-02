@@ -51,7 +51,7 @@ const out: string | undefined = flag('out');
 const pr: string | undefined = flag('pr');
 // Where the editor is served from. Another project running this workflow
 // points it at its own deployment, or at any instance it trusts.
-const editor: string = flag('editor') ?? 'https://qtpi-bonding.github.io/archeglyph/';
+const editor: string = flag('editor') ?? 'https://systematic-coder.github.io/archeglyph/';
 const strict: boolean = process.argv.includes('--strict');
 const listOnly: boolean = process.argv.includes('--list');
 

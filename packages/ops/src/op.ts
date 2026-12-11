@@ -22,11 +22,10 @@ export interface Operation<P, O> {
   description: string;
   params: ZodObject<ZodRawShape> & z.ZodType<P>;
   format: (output: O) => string;
-  /** Promise API. Rejects with the raw OpError for converted ops. Kept for tests and for unconverted ops (render). */
-  // TODO(effect): drop when render converts (see plan section 5)
+  /** Promise adapter, used by tests and the golden tests. Rejects with the raw OpError. */
   execute: (params: P, ctx: OpContext) => Promise<O>;
-  /** Effect API. Present on converted ops; `dispatchCli` prefers it. */
-  run?: (params: P, ctx: OpContext) => Effect.Effect<O, OpError>;
+  /** Effect program: the single implementation; `dispatchCli` runs it. */
+  run: (params: P, ctx: OpContext) => Effect.Effect<O, OpError>;
   exitCode?: (output: O) => number;
 }
 
@@ -54,12 +53,7 @@ export function createOpContext(projectRoot?: string): OpContext {
 
 /** Never rejects (Effect run and the format/write/exitCode block are both guarded). Returns the process exit code. */
 export async function dispatchCli<P, O>(op: Operation<P, O>, params: P, ctx: OpContext): Promise<number> {
-  const program: Effect.Effect<O, unknown> =
-    op.run !== undefined
-      ? op.run(params, ctx)
-      : // TODO(effect): drop this fallback when render converts (see plan section 5); describeError's legacy branch goes away at the same time
-        Effect.tryPromise({ try: () => op.execute(params, ctx), catch: (e) => e });
-  const exit = await Effect.runPromiseExit(program);
+  const exit = await Effect.runPromiseExit(Effect.suspend(() => op.run(params, ctx)));
   if (Exit.isFailure(exit)) {
     ctx.logger.error(describeError(Cause.squash(exit.cause)));
     return 1;

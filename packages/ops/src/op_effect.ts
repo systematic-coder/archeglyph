@@ -20,13 +20,3 @@ const stageOf = <E>(stage: Stage<E>, error: E): string => (typeof stage === 'str
 /** core `Result` -> Effect error channel. `stage` may be a function of the error (validate's resolve stage). */
 export const fromResult = <T, E>(fail: Fail, stage: Stage<E>, result: Result<T, E>): Effect.Effect<T, OpError> =>
   result.kind === 'ok' ? Effect.succeed(result.value) : Effect.fail(fail(stageOf(stage, result.error), result.error));
-
-/** For async core loaders (`loadDiagram`, `loadStylesheet`, `loadTheme`, `resolvePipeline`). A throw becomes `fail(<stage>, thrown)`. */
-export const fromResultPromise = <T, E>(
-  fail: Fail,
-  stage: Stage<E>,
-  run: () => Promise<Result<T, E>>,
-): Effect.Effect<T, OpError> =>
-  Effect.tryPromise({ try: run, catch: (e) => fail(typeof stage === 'string' ? stage : 'unexpected', e) }).pipe(
-    Effect.flatMap((result) => fromResult(fail, stage, result)),
-  );

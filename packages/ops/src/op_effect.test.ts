@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Err, Ok } from '@archeglyph/proto/util/result';
 import { failFor, OpError } from './op_error';
-import { fromResult, fromResultPromise, pathExists, readText, writeText } from './op_effect';
+import { fromResult, pathExists, readText, writeText } from './op_effect';
 
 const fail = failFor('x');
 let dir: string;
@@ -39,40 +39,6 @@ describe('fromResult', () => {
     const error = { stage: 'resolve', message: 'nope' };
     const err = await Effect.runPromise(Effect.flip(fromResult(fail, (e) => e.stage, Err(error))));
     expect(err.stage).toBe('resolve');
-  });
-});
-
-describe('fromResultPromise', () => {
-  test('resolves an Ok result', async () => {
-    expect(await Effect.runPromise(fromResultPromise(fail, 'load', async () => Ok('v')))).toBe('v');
-  });
-
-  test('maps an Err result like fromResult', async () => {
-    const err = await Effect.runPromise(
-      Effect.flip(fromResultPromise(fail, 'parse', async () => Err({ message: 'bad json' }))),
-    );
-    expect(err).toBeInstanceOf(OpError);
-    expect(err.stage).toBe('parse');
-    expect(err.message).toBe('parse: bad json');
-  });
-
-  test('a rejecting thunk becomes an OpError whose cause is the thrown Error', async () => {
-    const thrown = new Error('kaboom');
-    const err = await Effect.runPromise(
-      Effect.flip(fromResultPromise(fail, 'load', () => Promise.reject(thrown))),
-    );
-    expect(err).toBeInstanceOf(OpError);
-    expect(err.stage).toBe('load');
-    expect(err.cause).toBe(thrown);
-  });
-
-  test('a rejecting thunk with a function stage uses "unexpected"', async () => {
-    const thrown = new Error('kaboom');
-    const err = await Effect.runPromise(
-      Effect.flip(fromResultPromise(fail, () => 'never', () => Promise.reject(thrown))),
-    );
-    expect(err.stage).toBe('unexpected');
-    expect(err.cause).toBe(thrown);
   });
 });
 

@@ -3,8 +3,8 @@
 import { afterEach, beforeEach, describe, expect, it, spyOn } from 'bun:test';
 import { Effect } from 'effect';
 import { z } from 'zod';
-import { dispatchCli, effectOp, type Logger, type Operation, type OpContext } from './op';
-import { OpError } from './op_error';
+import { dispatchCli, effectOp, type Logger, type OpContext } from './op';
+import { opError, OpError } from './op_error';
 
 const params = z.object({});
 
@@ -134,44 +134,32 @@ describe('dispatchCli with a converted op (run)', () => {
   });
 });
 
-describe('dispatchCli with a legacy op (execute only)', () => {
-  it('a thrown legacy-shaped error logs "stage: cause text" and returns 1', async () => {
-    const op: Operation<object, number> = {
-      name: 'legacy',
-      description: 'legacy',
+describe('dispatchCli failure text', () => {
+  it('a failure whose cause is a PipelineError-like object logs "stage: detail" once', async () => {
+    const op = effectOp<object, number>({
+      name: 'pipe',
+      description: 'pipe',
       params,
       format: () => 'x',
-      execute: () => Promise.reject({ stage: 'load', cause: { message: 'm' } }),
-    };
+      run: () => Effect.fail(opError('pipe', 'tokens', { stage: 'tokens', detail: 'x' })),
+    });
     const { ctx, errors } = recordingCtx();
     expect(await dispatchCli(op, {}, ctx)).toBe(1);
-    expect(errors).toEqual(['load: m']);
+    expect(errors).toEqual(['tokens: x']);
   });
 
-  it('a plain thrown Error logs its message and returns 1', async () => {
-    const op: Operation<object, number> = {
-      name: 'raw',
-      description: 'raw',
+  it('a synchronous throw from run is caught and logged, not rejected', async () => {
+    const op = effectOp<object, number>({
+      name: 'sync_throw',
+      description: 'sync_throw',
       params,
       format: () => 'x',
-      execute: () => Promise.reject(new Error('raw')),
-    };
+      run: () => {
+        throw new Error('sync');
+      },
+    });
     const { ctx, errors } = recordingCtx();
     expect(await dispatchCli(op, {}, ctx)).toBe(1);
-    expect(errors).toEqual(['raw']);
-  });
-
-  it('a successful legacy op prints format output and returns exitCode', async () => {
-    const op: Operation<object, number> = {
-      name: 'legacy_ok',
-      description: 'legacy_ok',
-      params,
-      format: (n) => `n=${n}`,
-      execute: () => Promise.resolve(2),
-      exitCode: () => 0,
-    };
-    const { ctx } = recordingCtx();
-    expect(await dispatchCli(op, {}, ctx)).toBe(0);
-    expect(stdoutChunks()).toEqual(['n=2\n']);
+    expect(errors).toEqual(['sync']);
   });
 });

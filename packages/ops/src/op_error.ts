@@ -8,13 +8,20 @@ export class OpError extends Data.TaggedError('OpError')<{
   readonly message: string;
 }> {}
 
-/** Core Result errors are `{ message }`, thrown values are Errors; both carry text on `.message`. */
+/**
+ * Text of a cause. An OpError (nested, e.g. watch wrapping a render failure) and any
+ * core error with `message` (Result errors, thrown Errors) use `.message`; a core
+ * PipelineError (`stage` + `detail`, no `message`) uses its `detail` only, because the
+ * outer op stage already names the stage (no doubled "tokens: tokens: ...").
+ */
 function causeText(value: unknown): string | undefined {
   if (value === undefined) return undefined;
-  // A nested legacy op error ({stage, cause}, no message), e.g. watch wrapping a RenderOpError.
-  if (typeof value === 'object' && value !== null && 'stage' in value) return describeError(value);
-  if (typeof value === 'object' && value !== null && 'message' in value) {
-    return String((value as { message: unknown }).message);
+  if (value instanceof OpError) return value.message;
+  if (typeof value === 'object' && value !== null) {
+    if ('message' in value) return String((value as { message: unknown }).message);
+    if ('stage' in value && 'detail' in value && typeof (value as { detail: unknown }).detail === 'string') {
+      return (value as { detail: string }).detail;
+    }
   }
   return String(value);
 }
@@ -29,16 +36,15 @@ export type Fail = (stage: string, cause?: unknown) => OpError;
 export const failFor = (op: string): Fail => (stage, cause) => opError(op, stage, cause);
 
 /**
- * Text for stderr. OpError -> its message. Legacy op errors (RenderOpError: has `stage`,
- * `cause`, and an EMPTY message) -> "<stage>: <cause text>". Anything else -> message/String().
- * (This is the logic moved out of cli/main.ts `formatOpError`, including `detail` support.)
+ * Text for stderr. OpError -> its message. An object with `stage` and `detail` (core
+ * PipelineError) -> "<stage>: <detail>". Anything else -> message/String().
+ * (This is the logic moved out of cli/main.ts `formatOpError`.)
  */
 export function describeError(err: unknown): string {
   if (err instanceof OpError) return err.message;
-  if (typeof err === 'object' && err !== null && 'stage' in err) {
-    const o = err as { stage: unknown; cause?: unknown; detail?: unknown };
-    const text = causeText(o.cause) ?? (typeof o.detail === 'string' ? o.detail : undefined);
-    return text !== undefined ? `${String(o.stage)}: ${text}` : String(o.stage);
+  if (typeof err === 'object' && err !== null && 'stage' in err && 'detail' in err) {
+    const o = err as { stage: unknown; detail: unknown };
+    if (typeof o.detail === 'string') return `${String(o.stage)}: ${o.detail}`;
   }
   return err instanceof Error ? err.message : String(err);
 }

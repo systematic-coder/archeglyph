@@ -36,7 +36,7 @@ describe('routeOrthogonalAvoiding', () => {
     try {
       const got = routeOrthogonalAvoiding(s, t, []);
       expect(spy).toHaveBeenCalled();
-      expect(got).toEqual(spy.mock.results[0]!.value);
+      expect(got).toEqual(spy.mock.results[0]!.value as Vec2[]);
     } finally {
       spy.mockRestore();
     }

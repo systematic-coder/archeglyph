@@ -19,7 +19,7 @@ import { ValidateOutput } from './validate_output';
 import { deriveDefaultStylePath } from '../style_path';
 import { STYLE_SCHEMA_VERSION } from '@archeglyph/proto/schema_version';
 import { init } from '@archeglyph/proto/util/init';
-import { resolveThemesEffect } from '../themes/resolve_themes';
+import { resolveThemes } from '../themes/resolve_themes';
 
 const fail = failFor('validate');
 
@@ -59,7 +59,7 @@ export const validateOp: Operation<ValidateParams, ValidateOutput> = effectOp<Va
     );
     stagesRun.push('validate');
 
-    const themes: Map<string, Theme> = yield* resolveThemesEffect(
+    const themes: Map<string, Theme> = yield* resolveThemes(
       stylesheet?.themes ?? {},
       params.theme,
       ctx.projectRoot,

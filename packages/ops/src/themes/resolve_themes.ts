@@ -3,10 +3,9 @@
 import { Effect } from 'effect';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
-import { loadTheme } from '@archeglyph/core/loaders';
+import { loadThemeE } from '@archeglyph/core/loaders';
 import { findBundledTheme } from '@archeglyph/themes';
 import { Theme } from '@archeglyph/proto/gen/theme_pb';
-import { Err, Ok, Result } from '@archeglyph/proto/util/result';
 
 export interface ThemeResolveError {
   readonly message: string;
@@ -15,55 +14,50 @@ export interface ThemeResolveError {
 /** Applied when a stylesheet binds nothing, preserving the style-less render. */
 const FALLBACK_BINDING: ReadonlyArray<readonly [string, string]> = [['default', 'dark']];
 
-export async function resolveThemes(
-  bindings: Record<string, string>,
-  override: string | undefined,
-  projectRoot: string,
-): Promise<Result<Map<string, Theme>, ThemeResolveError>> {
-  const wanted = new Map<string, string>(
-    Object.keys(bindings).length > 0 ? Object.entries(bindings) : FALLBACK_BINDING,
-  );
-
-  if (override !== undefined) {
-    const eq = override.indexOf('=');
-    if (eq < 0) {
-      wanted.set('default', override);
-    } else {
-      const name = override.slice(0, eq);
-      if (name === '') {
-        return Err({ message: `--theme '${override}': expected <name>=<theme> or <theme>` });
-      }
-      wanted.set(name, override.slice(eq + 1));
-    }
-  }
-
-  const loaded = new Map<string, Theme>();
-  for (const [name, ref] of wanted) {
-    const bundled = findBundledTheme(ref);
-    if (bundled !== null) {
-      loaded.set(name, bundled);
-      continue;
-    }
-    const text = await readFile(resolve(projectRoot, ref), 'utf8');
-    const result = await loadTheme(text);
-    if (result.kind === 'err') {
-      return Err({ message: `theme '${name}' (${ref}): ${result.error.message}` });
-    }
-    loaded.set(name, result.value);
-  }
-  return Ok(loaded);
-}
-
 /**
- * Effect form of `resolveThemes`. A throw (e.g. ENOENT for a missing theme file)
- * becomes a `ThemeResolveError` instead of an unhandled rejection.
+ * Resolves every theme a render needs: the stylesheet bindings plus the
+ * `--theme` override. Bundled names resolve in-process; anything else is read
+ * from `projectRoot` and loaded. A missing file or an invalid theme fails with
+ * a `ThemeResolveError`.
  */
-export const resolveThemesEffect = (
+export const resolveThemes = (
   bindings: Record<string, string>,
   override: string | undefined,
   projectRoot: string,
 ): Effect.Effect<Map<string, Theme>, ThemeResolveError> =>
-  Effect.tryPromise({
-    try: () => resolveThemes(bindings, override, projectRoot),
-    catch: (e): ThemeResolveError => ({ message: e instanceof Error ? e.message : String(e) }),
-  }).pipe(Effect.flatMap((r) => (r.kind === 'ok' ? Effect.succeed(r.value) : Effect.fail(r.error))));
+  Effect.gen(function* () {
+    const wanted = new Map<string, string>(
+      Object.keys(bindings).length > 0 ? Object.entries(bindings) : FALLBACK_BINDING,
+    );
+
+    if (override !== undefined) {
+      const eq = override.indexOf('=');
+      if (eq < 0) {
+        wanted.set('default', override);
+      } else {
+        const name = override.slice(0, eq);
+        if (name === '') {
+          return yield* Effect.fail({ message: `--theme '${override}': expected <name>=<theme> or <theme>` });
+        }
+        wanted.set(name, override.slice(eq + 1));
+      }
+    }
+
+    const loaded = new Map<string, Theme>();
+    for (const [name, ref] of wanted) {
+      const bundled = findBundledTheme(ref);
+      if (bundled !== null) {
+        loaded.set(name, bundled);
+        continue;
+      }
+      const text = yield* Effect.tryPromise({
+        try: () => readFile(resolve(projectRoot, ref), 'utf8'),
+        catch: (e): ThemeResolveError => ({ message: e instanceof Error ? e.message : String(e) }),
+      });
+      const theme = yield* loadThemeE(text).pipe(
+        Effect.mapError((e): ThemeResolveError => ({ message: `theme '${name}' (${ref}): ${e.message}` })),
+      );
+      loaded.set(name, theme);
+    }
+    return loaded;
+  });

@@ -79,7 +79,8 @@ function labelRoom(
   label: ReadonlyArray<{ source: string }>,
   typography: { font?: string; size?: number } | undefined,
 ): { x: number; y: number } {
-  return fitLabel(label, typography, 13, typography?.size ?? 13);
+  // Measure at 16 when unset, as the adapter and node sizing do; 13 is only the default inset.
+  return fitLabel(label, typography, 16, typography?.size ?? 13);
 }
 
 export class LayoutEngineImpl implements LayoutEngine {

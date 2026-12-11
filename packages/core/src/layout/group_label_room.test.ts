@@ -63,3 +63,20 @@ describe('a group is wide enough for its own label', () => {
     expect(result.value.groups['g'].size.y).toBe(measured.y + 2 * 20);
   });
 });
+
+describe('group label default font size', () => {
+  test('an unset font size is measured at 16, as the adapter does', async () => {
+    const group = init(new ResolvedGroup(), {
+      id: 'g', shape: {} as never, label: label(LONG),
+      isSuperNode: false, hiddenDescendantCount: 0,
+      layout: create(BoxLayoutSchema, { position: vec(0, 0) }),
+    });
+    const diagram = init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, nodes: {}, groups: { g: group }, edges: {}, annotations: {},
+    });
+    const engine = new LayoutEngineImpl(new ElkAdapterImpl({} as never));
+    const result = await engine.layout(init(new LayoutRequest(), { diagram }));
+    if (result.kind !== 'ok') { throw new Error('layout failed'); }
+    expect(result.value.groups['g'].size.x).toBe(fitLabel(label(LONG), undefined, 16, 13).x);
+  });
+});

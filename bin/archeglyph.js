@@ -18776,7 +18776,7 @@ function withSeededPositions(diagram, seeded) {
   });
 }
 function labelRoom(label, typography) {
-  return fitLabel(label, typography, 13, typography?.size ?? 13);
+  return fitLabel(label, typography, 16, typography?.size ?? 13);
 }
 
 class LayoutEngineImpl {

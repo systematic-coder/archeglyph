@@ -11,8 +11,7 @@ import { init } from '@archeglyph/proto/util/init';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
 import { readText, writeText, pathExists, fromResult } from '../op_effect';
-import { deriveOutPath } from '../render/op';
-import { deriveDefaultStylePath } from '../style_path';
+import { deriveDefaultStylePath, deriveOutPath } from '../style_path';
 import { MermaidOutput } from './mermaid_output';
 import { type MermaidParams, mermaidParamsSchema } from './mermaid_params';
 

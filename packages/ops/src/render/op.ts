@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { access, readFile, writeFile } from 'node:fs/promises';
-import { extname, basename, dirname, join, resolve } from 'node:path';
+import { resolve } from 'node:path';
 import type { Theme } from '@archeglyph/proto/gen/theme_pb';
 import type { Delta } from '@archeglyph/proto/gen/content_pb';
 import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
@@ -17,19 +17,12 @@ import { createNodeElk } from '@archeglyph/core/layout/elk_host_node';
 import { type RenderParams, renderParamsSchema } from './render_params';
 import { RenderOutput } from './render_output';
 import { RenderOpError } from './render_op_error';
-import { deriveDefaultStylePath } from '../style_path';
+import { deriveDefaultStylePath, deriveOutPath } from '../style_path';
 import { STYLE_SCHEMA_VERSION } from '@archeglyph/proto/schema_version';
 import { init } from '@archeglyph/proto/util/init';
 import { resolveThemes } from '../themes/resolve_themes';
 
-export function deriveOutPath(diagramPath: string, extension: string = '.svg'): string {
-  const ext = extname(diagramPath);
-  const base = ext
-    ? basename(diagramPath, ext) + extension
-    : basename(diagramPath) + extension;
-  const dir = dirname(diagramPath);
-  return dir === '.' ? base : join(dir, base);
-}
+export { deriveOutPath } from '../style_path';
 
 export const renderOp: Operation<RenderParams, RenderOutput> = {
   name: 'render',

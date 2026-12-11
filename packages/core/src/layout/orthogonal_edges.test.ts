@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { create } from '@bufbuild/protobuf';
 import { EdgeLayoutSchema, EdgeRouting, BoxLayoutSchema, ElementLayoutSchema, Vec2Schema } from '@archeglyph/proto/gen/style_pb';
 import { init } from '@archeglyph/proto/util/init';
+import * as routeAvoiding from './route_avoiding';
+import type { Bounds } from '../geometry/bounds';
 import * as edgeRouter from './edge_router';
 import { LayoutEngineImpl } from './layout_engine/impl';
 import { LaidOutEdge } from './laid_out_edge';
@@ -64,21 +66,41 @@ describe('ORTHOGONAL edges in the pinned layout', () => {
     expect(inside.length).toBeGreaterThanOrEqual(2);
   });
 
-  test('children of an endpoint group are not obstacles', () => {
-    const g = group('g', 0, 0, 200, 200);
-    const child = node('c', 10, 10, 'g');
-    const withChild = init(new ResolvedEdge(), {
-      id: 'e', source: 'g', target: 'b', connection: {} as any, typography: {} as any,
+  // Which boxes the engine hands the router, observed directly: a descendant
+  // can never geometrically block its own group's exit stub, so comparing
+  // routes would be vacuous.
+  const obstaclesSeen = (nodes: ResolvedNode[], groups: ResolvedGroup[], source: string, target: string): Bounds[] => {
+    const e = init(new ResolvedEdge(), {
+      id: 'e', source, target, connection: {} as any, typography: {} as any,
       layout: create(EdgeLayoutSchema, { routing: O }),
     });
-    const run = (nodes: ResolvedNode[]) => {
-      // child sits inside g's explicit size, so g's bounds are identical in both runs
-      const diagram = init(new ResolvedDiagram(), {
-        id: 'd', nodes: byId(nodes), edges: byId([withChild]), groups: byId([g]), annotations: {},
-      });
-      return points((new LayoutEngineImpl({} as any) as any).layoutFromPins(diagram).edges['e']);
-    };
-    expect(run([child, node('b', 400, 0)])).toEqual(run([node('b', 400, 0)]));
+    const diagram = init(new ResolvedDiagram(), {
+      id: 'd', nodes: byId(nodes), edges: byId([e]), groups: byId(groups), annotations: {},
+    });
+    const spy = spyOn(routeAvoiding, 'routeOrthogonalAvoiding');
+    try {
+      (new LayoutEngineImpl({} as any) as any).layoutFromPins(diagram);
+      return spy.mock.calls[0]![2] as Bounds[];
+    } finally {
+      spy.mockRestore();
+    }
+  };
+  const rect = (x: number, y: number, w = 100, h = 50): Bounds => ({ minX: x, minY: y, maxX: x + w, maxY: y + h });
+
+  test('children and grandchildren of an endpoint group are not obstacles', () => {
+    const g = group('g', 0, 0, 400, 400);
+    const h = group('h', 20, 20, 300, 300, 'g');
+    const seen = obstaclesSeen(
+      [node('c', 10, 10, 'h'), node('k', 150, 150, 'g'), node('b', 600, 0), node('x', 600, 200)], [g, h], 'g', 'b');
+    expect(seen).toEqual([rect(600, 200)]);
+  });
+
+  test('ancestor chain two levels deep is not an obstacle', () => {
+    const gg = group('gg', 0, 0, 800, 600);
+    const g = group('g', 10, 10, 500, 400, 'gg');
+    const seen = obstaclesSeen(
+      [node('a', 5, 5, 'g'), node('b', 600, 100, 'gg'), node('x', 600, 300)], [gg, g], 'a', 'b');
+    expect(seen).toEqual([rect(600, 300)]);
   });
 
   test('STRAIGHT edge is unchanged', () => {

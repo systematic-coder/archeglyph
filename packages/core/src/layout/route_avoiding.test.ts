@@ -72,11 +72,19 @@ describe('routeOrthogonalAvoiding', () => {
   });
 
   test('touching is clear', () => {
-    // Obstacle sits exactly on the straight line's stub-to-stub path edge: its top is y=25.
-    const touching = box(200, 25, 300, 80);
+    // The inflated obstacle's top edge lies exactly on the y=25 line.
+    const touching = box(200, 25 + ROUTE_CLEARANCE, 300, 90);
     const route = routeOrthogonalAvoiding(source, target, [touching]);
     expect(route).toEqual([{ x: 100, y: 25 }, { x: 400, y: 25 }]);
-    expect(overlapsStrictly(route, touching)).toBe(false);
+    expect(overlapsStrictly(route, inflate(touching, ROUTE_CLEARANCE))).toBe(false);
+  });
+
+  test('an obstacle within clearance of the line forces a detour', () => {
+    const near = box(200, 30, 300, 80);
+    const route = routeOrthogonalAvoiding(source, target, [near]);
+    expect(route.length).toBeGreaterThan(2);
+    expect(axisAligned(route)).toBe(true);
+    expect(overlapsStrictly(route, inflate(near, ROUTE_CLEARANCE))).toBe(false);
   });
 
   test('no clear candidate returns the fewest-collision route', () => {
@@ -94,6 +102,18 @@ describe('routeOrthogonalAvoiding', () => {
     for (let i = 2; i < route.length - 1; i++) {
       expect(overlapsStrictly([route[i - 1]!, route[i]!], source)).toBe(false);
     }
+    expect(axisAligned(route)).toBe(true);
+  });
+
+  test('hints facing away never run through the endpoint boxes', () => {
+    const t = box(-300, 0, -200, 50);
+    const route = routeOrthogonalAvoiding(source, t, [box(0, 200, 50, 250)], { x: 1, y: 0 }, { x: 1, y: 0 });
+    expect(route[0]).toEqual({ x: 100, y: 25 });
+    expect(route[1]).toEqual({ x: 112, y: 25 });
+    expect(route[route.length - 1]).toEqual({ x: -200, y: 25 });
+    expect(route[route.length - 2]).toEqual({ x: -188, y: 25 });
+    expect(overlapsStrictly(route.slice(1, -1), source)).toBe(false);
+    expect(overlapsStrictly(route.slice(1, -1), t)).toBe(false);
     expect(axisAligned(route)).toBe(true);
   });
 

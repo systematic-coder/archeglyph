@@ -47,12 +47,16 @@ function simplify(points: Vec2[]): Vec2[] {
     if (last !== undefined && last.x === p.x && last.y === p.y) continue;
     out.push(p);
   }
+  // Drop a middle point only when it lies strictly between its neighbours;
+  // a reversal (backtrack) is kept so it stays visible to callers.
   let i = 1;
   while (i < out.length - 1) {
     const a = out[i - 1]!;
     const b = out[i]!;
     const c = out[i + 1]!;
-    if ((a.x === b.x && b.x === c.x) || (a.y === b.y && b.y === c.y)) out.splice(i, 1);
+    const between = (u: number, v: number, w: number): boolean => (u < v && v < w) || (w < v && v < u);
+    if ((a.x === b.x && b.x === c.x && between(a.y, b.y, c.y))
+      || (a.y === b.y && b.y === c.y && between(a.x, b.x, c.x))) out.splice(i, 1);
     else i++;
   }
   return out;
@@ -107,21 +111,28 @@ export function routeOrthogonalAvoiding(
     candidates.push([{ x, y: s2.y }, { x, y: e2.y }]);
   }
 
+  const inflated = obstacles.map((o): Bounds => ({
+    minX: o.minX - clearance, minY: o.minY - clearance, maxX: o.maxX + clearance, maxY: o.maxY + clearance,
+  }));
   let best: Vec2[] | undefined;
   let bestHits = Infinity;
   let bestLength = Infinity;
   for (const candidate of candidates) {
-    const path = simplify([start, s2, ...candidate, e2, end]);
+    // Collisions are judged on the unsimplified path so the first and last
+    // segments are always the stubs, however the result collapses.
+    const raw = [start, s2, ...candidate, e2, end];
     let hits = 0;
-    for (let i = 1; i < path.length; i++) {
-      const a = path[i - 1]!;
-      const b = path[i]!;
-      for (const o of obstacles) if (segmentHits(a, b, o)) hits++;
-      if (i > 1 && i < path.length - 1) {
+    for (let i = 1; i < raw.length; i++) {
+      const a = raw[i - 1]!;
+      const b = raw[i]!;
+      if (a.x === b.x && a.y === b.y) continue;
+      for (const o of inflated) if (segmentHits(a, b, o)) hits++;
+      if (i > 1 && i < raw.length - 1) {
         if (segmentHits(a, b, source)) hits++;
         if (segmentHits(a, b, target)) hits++;
       }
     }
+    const path = simplify(raw);
     if (hits === 0) return path;
     const length = pathLength(path);
     if (hits < bestHits || (hits === bestHits && length < bestLength)) {

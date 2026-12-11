@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { Effect } from 'effect';
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import { loadTheme } from '@archeglyph/core/loaders';
@@ -52,3 +53,17 @@ export async function resolveThemes(
   }
   return Ok(loaded);
 }
+
+/**
+ * Effect form of `resolveThemes`. A throw (e.g. ENOENT for a missing theme file)
+ * becomes a `ThemeResolveError` instead of an unhandled rejection.
+ */
+export const resolveThemesEffect = (
+  bindings: Record<string, string>,
+  override: string | undefined,
+  projectRoot: string,
+): Effect.Effect<Map<string, Theme>, ThemeResolveError> =>
+  Effect.tryPromise({
+    try: () => resolveThemes(bindings, override, projectRoot),
+    catch: (e): ThemeResolveError => ({ message: e instanceof Error ? e.message : String(e) }),
+  }).pipe(Effect.flatMap((r) => (r.kind === 'ok' ? Effect.succeed(r.value) : Effect.fail(r.error))));

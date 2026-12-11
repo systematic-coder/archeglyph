@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, test } from 'bun:test';
+import { Effect } from 'effect';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { it } from '../../../../test/lib/effect';
 import { createOpContext } from '../op';
+import { OpError } from '../op_error';
 import { parseArgv } from '../zod_argv';
 import { REGISTRY } from '../registry';
 import { openOp } from './op';
@@ -137,6 +140,15 @@ describe('open op', () => {
     await expect(openOp.execute({ diagram, id: ['C', 'nope'], depth: 1 }, ctx)).rejects.toMatchObject({ stage: 'unknown_id' });
     await expect(readFile(stylePath, 'utf8')).rejects.toThrow();
   });
+
+  it.effect('an unknown id fails the Effect run with an OpError for the open op', () => Effect.gen(function* () {
+    const { diagram } = yield* Effect.promise(() => project());
+    const run = openOp.run!;
+    const err = yield* Effect.flip(run({ diagram, id: ['nope'], depth: 1 }, ctx));
+    expect(err).toBeInstanceOf(OpError);
+    expect(err.op).toBe('open');
+    expect(err.stage).toBe('unknown_id');
+  }));
 
   test('the summary says what was opened', async () => {
     const { diagram } = await project();

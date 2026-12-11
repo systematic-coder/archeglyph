@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { Effect } from 'effect';
 import { resolve } from 'node:path';
 import { create } from '@bufbuild/protobuf';
 import { loadDiagram, loadStylesheet } from '@archeglyph/core/loaders';
@@ -16,13 +16,16 @@ import {
 import { STYLE_SCHEMA_VERSION } from '@archeglyph/proto/schema_version';
 import { init } from '@archeglyph/proto/util/init';
 import { toJson } from '@archeglyph/proto/util/json';
-import type { Operation, OpContext } from '../op';
+import { effectOp, type Operation, type OpContext } from '../op';
+import { failFor } from '../op_error';
+import { fromResult, fromResultPromise, pathExists, readText, writeText } from '../op_effect';
 import { deriveDefaultStylePath } from '../style_path';
-import { OpenOpError } from './open_op_error';
 import { OpenOutput } from './open_output';
 import { type OpenParams, openParamsSchema } from './open_params';
 
-export const openOp: Operation<OpenParams, OpenOutput> = {
+const fail = failFor('open');
+
+export const openOp: Operation<OpenParams, OpenOutput> = effectOp<OpenParams, OpenOutput>({
   name: 'open',
   description:
     'Choose a view of a diagram: open the elements you name, to a depth, and leave the rest as closed blocks',
@@ -31,39 +34,27 @@ export const openOp: Operation<OpenParams, OpenOutput> = {
     `${o.opened} element(s) opened for ${o.picks} pick(s) at depth ${o.depth}` +
     `${o.hidden > 0 ? `, ${o.hidden} hidden` : ''} in ${o.path}`,
   exitCode: () => 0,
-  async execute(params: OpenParams, ctx: OpContext): Promise<OpenOutput> {
+  run: Effect.fn('open.run')(function* (params: OpenParams, ctx: OpContext) {
     const diagramPath = resolve(ctx.projectRoot, params.diagram);
-    const diagramText = await readFile(diagramPath, 'utf8').catch((err) => {
-      throw init(new OpenOpError(), { stage: 'load_diagram', cause: err });
-    });
-    const diagramResult = await loadDiagram(diagramText);
-    if (diagramResult.kind === 'err') {
-      throw init(new OpenOpError(), { stage: 'load_diagram', cause: diagramResult.error });
-    }
-    const elements = diagramResult.value.graph?.elements ?? {};
+    const diagramText = yield* readText(fail, 'load_diagram', diagramPath);
+    const diagramResult = yield* fromResultPromise(fail, 'load_diagram', () => loadDiagram(diagramText));
+    const elements = diagramResult.graph?.elements ?? {};
 
     const unknown = params.id.filter((id: string): boolean => elements[id] === undefined);
     if (unknown.length > 0) {
-      throw init(new OpenOpError(), {
-        stage: 'unknown_id',
-        cause: new Error(`no such element: ${unknown.map((id: string): string => `'${id}'`).join(', ')}`),
-      });
+      return yield* Effect.fail(fail('unknown_id', new Error(
+        `no such element: ${unknown.map((id: string): string => `'${id}'`).join(', ')}`,
+      )));
     }
 
     const stylePath = params.style !== undefined
       ? resolve(ctx.projectRoot, params.style)
       : deriveDefaultStylePath(diagramPath);
-    const styleExists = await access(stylePath).then(() => true, () => false);
+    const styleExists = yield* pathExists(stylePath);
     let stylesheet = create(StylesheetSchema, { schemaVersion: STYLE_SCHEMA_VERSION });
     if (styleExists) {
-      const styleText = await readFile(stylePath, 'utf8').catch((err) => {
-        throw init(new OpenOpError(), { stage: 'load_style', cause: err });
-      });
-      const styleResult = await loadStylesheet(styleText);
-      if (styleResult.kind === 'err') {
-        throw init(new OpenOpError(), { stage: 'load_style', cause: styleResult.error });
-      }
-      stylesheet = styleResult.value;
+      const styleText = yield* readText(fail, 'load_style', stylePath);
+      stylesheet = yield* fromResultPromise(fail, 'load_style', () => loadStylesheet(styleText));
     }
 
     // A view is the open depth, which containers are explicitly open, what is
@@ -97,13 +88,11 @@ export const openOp: Operation<OpenParams, OpenOutput> = {
     let hidden: string[] = [];
     if (params.hops !== undefined) {
       const drawn = new VisibilityFilterImpl().filter(init(new FilterRequest(), {
-        diagram: diagramResult.value,
+        diagram: diagramResult,
         stylesheet,
       }));
-      if (drawn.kind === 'err') {
-        throw init(new OpenOpError(), { stage: 'resolve', cause: drawn.error });
-      }
-      hidden = hiddenOutside(elements, drawn.value, params.id, params.hops);
+      const drawnView = yield* fromResult(fail, 'resolve', drawn);
+      hidden = hiddenOutside(elements, drawnView, params.id, params.hops);
       for (const id of hidden) {
         const entry = stylesheet.elements[id] ?? create(ElementStyleEntrySchema, {});
         entry.visibility = NodeVisibility.HIDDEN;
@@ -111,9 +100,7 @@ export const openOp: Operation<OpenParams, OpenOutput> = {
       }
     }
 
-    await writeFile(stylePath, toJson(StylesheetSchema, stylesheet), 'utf8').catch((err) => {
-      throw init(new OpenOpError(), { stage: 'write', cause: err });
-    });
+    yield* writeText(fail, 'write', stylePath, toJson(StylesheetSchema, stylesheet));
     return init(new OpenOutput(), { opened: open.length, picks: params.id.length, depth: params.depth, hidden: hidden.length, path: stylePath });
-  },
-};
+  }),
+});

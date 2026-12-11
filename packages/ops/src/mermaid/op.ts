@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { access, readFile, writeFile } from 'node:fs/promises';
+import { Effect } from 'effect';
 import { resolve } from 'node:path';
 import { loadDiagram, loadStylesheet } from '@archeglyph/core/loaders';
 import { MERMAID_WARN_CHARS, MERMAID_WARN_EDGES, toMermaid } from '@archeglyph/core/mermaid';
@@ -8,59 +8,46 @@ import { FilterRequest } from '@archeglyph/core/resolver/filter_request';
 import { VisibilityFilterImpl } from '@archeglyph/core/resolver/visibility_filter';
 import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import { init } from '@archeglyph/proto/util/init';
-import type { Operation, OpContext } from '../op';
+import { effectOp, type Operation, type OpContext } from '../op';
+import { failFor } from '../op_error';
+import { readText, writeText, pathExists, fromResult, fromResultPromise } from '../op_effect';
 import { deriveOutPath } from '../render/op';
 import { deriveDefaultStylePath } from '../style_path';
-import { MermaidOpError } from './mermaid_op_error';
 import { MermaidOutput } from './mermaid_output';
 import { type MermaidParams, mermaidParamsSchema } from './mermaid_params';
 
-export const mermaidOp: Operation<MermaidParams, MermaidOutput> = {
+const fail = failFor('mermaid');
+
+export const mermaidOp: Operation<MermaidParams, MermaidOutput> = effectOp<MermaidParams, MermaidOutput>({
   name: 'mermaid',
   description: 'Convert a diagram, as the stylesheet views it, to Mermaid flowchart text',
   params: mermaidParamsSchema as unknown as Operation<MermaidParams, MermaidOutput>['params'],
   format: (o) => `wrote ${o.bytesWritten} bytes (${o.nodes} node(s), ${o.edges} edge(s)) to ${o.outPath}`,
-  async execute(params: MermaidParams, ctx: OpContext): Promise<MermaidOutput> {
+  run: Effect.fn('mermaid.run')(function* (params: MermaidParams, ctx: OpContext) {
     const diagramPath = resolve(ctx.projectRoot, params.diagram);
-    const diagramText = await readFile(diagramPath, 'utf8').catch((err) => {
-      throw init(new MermaidOpError(), { stage: 'load', cause: err });
-    });
-    const diagramResult = await loadDiagram(diagramText);
-    if (diagramResult.kind === 'err') {
-      throw init(new MermaidOpError(), { stage: 'load', cause: diagramResult.error });
-    }
+    const diagramText = yield* readText(fail, 'load', diagramPath);
+    const diagram = yield* fromResultPromise(fail, 'load', () => loadDiagram(diagramText));
 
     const stylePath = params.style !== undefined
       ? resolve(ctx.projectRoot, params.style)
       : deriveDefaultStylePath(diagramPath);
-    const styleExists = params.style !== undefined || await access(stylePath).then(() => true, () => false);
+    const styleExists = params.style !== undefined || (yield* pathExists(stylePath));
     let stylesheet: Stylesheet | undefined;
     if (styleExists) {
-      const styleText = await readFile(stylePath, 'utf8').catch((err) => {
-        throw init(new MermaidOpError(), { stage: 'load', cause: err });
-      });
-      const styleResult = await loadStylesheet(styleText);
-      if (styleResult.kind === 'err') {
-        throw init(new MermaidOpError(), { stage: 'load', cause: styleResult.error });
-      }
-      stylesheet = styleResult.value;
+      const styleText = yield* readText(fail, 'load', stylePath);
+      stylesheet = yield* fromResultPromise(fail, 'load', () => loadStylesheet(styleText));
     }
 
-    const filtered = new VisibilityFilterImpl().filter(
-      init(new FilterRequest(), { diagram: diagramResult.value, stylesheet }),
+    const filtered = yield* fromResult(
+      fail,
+      'filter',
+      new VisibilityFilterImpl().filter(init(new FilterRequest(), { diagram, stylesheet })),
     );
-    if (filtered.kind === 'err') {
-      throw init(new MermaidOpError(), { stage: 'filter', cause: filtered.error });
-    }
 
-    const converted = toMermaid(filtered.value, params.direction ?? 'LR');
-    if (converted.kind === 'err') {
-      throw init(new MermaidOpError(), { stage: 'convert', cause: new Error(converted.error) });
-    }
-    const text = converted.value;
+    const text = yield* fromResult(fail, 'convert', toMermaid(filtered, params.direction ?? 'LR'));
 
-    const nodes = Object.keys(filtered.value.nodes).length + Object.keys(filtered.value.groups).length;
-    const edges = Object.keys(filtered.value.edges).length;
+    const nodes = Object.keys(filtered.nodes).length + Object.keys(filtered.groups).length;
+    const edges = Object.keys(filtered.edges).length;
     if (edges > MERMAID_WARN_EDGES) {
       ctx.logger.warn(`${edges} edges is more than Mermaid draws legibly (over ${MERMAID_WARN_EDGES}); narrow the view with a stylesheet or \`open\``);
     }
@@ -71,8 +58,8 @@ export const mermaidOp: Operation<MermaidParams, MermaidOutput> = {
     const fence = params.fence === true;
     const body = fence ? `\`\`\`mermaid\n${text}\`\`\`\n` : text;
     const outPath = resolve(ctx.projectRoot, params.out ?? deriveOutPath(params.diagram, fence ? '.md' : '.mmd'));
-    await writeFile(outPath, body, 'utf8');
+    yield* writeText(fail, 'write', outPath, body);
 
     return init(new MermaidOutput(), { outPath, bytesWritten: Buffer.byteLength(body, 'utf8'), nodes, edges });
-  },
-};
+  }),
+});

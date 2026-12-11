@@ -1,21 +1,25 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import { Effect } from 'effect';
 import { watch } from 'node:fs';
 import { resolve } from 'node:path';
-import type { Operation, OpContext } from '../op';
+import { effectOp, type Operation, type OpContext } from '../op';
+import { failFor, type OpError } from '../op_error';
 import { type WatchParams, watchParamsSchema } from './watch_params';
 import { WatchOutput } from './watch_output';
-import { WatchOpError } from './watch_op_error';
 import { renderOp } from '../render/op';
 import { RenderParams } from '../render/render_params';
 import { init } from '@archeglyph/proto/util/init';
 
-export const watchOp: Operation<WatchParams, WatchOutput> = {
+const fail = failFor('watch');
+
+export const watchOp: Operation<WatchParams, WatchOutput> = effectOp<WatchParams, WatchOutput>({
   name: 'watch',
   description: 'Watch a diagram file and re-render on changes',
   params: watchParamsSchema as unknown as Operation<WatchParams, WatchOutput>['params'],
   format: (o) => `watched ${o.path} — ${o.cyclesCompleted} render(s) completed`,
-  async execute(params: WatchParams, ctx: OpContext): Promise<WatchOutput> {
+  exitCode: () => 0,
+  run: Effect.fn('watch.run')(function* (params: WatchParams, ctx: OpContext) {
     const renderParams = init(new RenderParams(), {
       diagram: params.diagram,
       style: params.style,
@@ -23,25 +27,26 @@ export const watchOp: Operation<WatchParams, WatchOutput> = {
       out: params.out,
     });
 
-    try {
-      await renderOp.execute(renderParams, ctx);
-    } catch (err) {
-      throw init(new WatchOpError(), { stage: 'initial_render', cause: err });
-    }
+    yield* Effect.tryPromise({
+      try: () => renderOp.execute(renderParams, ctx),
+      catch: (e) => fail('initial_render', e),
+    });
     let cyclesCompleted = 1;
 
     const watchPaths: string[] = [resolve(ctx.projectRoot, params.diagram)];
     if (params.style !== undefined) watchPaths.push(resolve(ctx.projectRoot, params.style));
     if (params.theme !== undefined) watchPaths.push(resolve(ctx.projectRoot, params.theme));
 
-    return new Promise<WatchOutput>((done) => {
+    // Single-parameter register: the arity decides whether an AbortSignal is created.
+    return yield* Effect.callback<WatchOutput, OpError>((resume) => {
       const watchers: ReturnType<typeof watch>[] = [];
       let debounceTimer: ReturnType<typeof setTimeout> | undefined;
 
+      // Normal exit (SIGINT): runs here, not in the finalizer below.
       const cleanup = () => {
         if (debounceTimer !== undefined) clearTimeout(debounceTimer);
         for (const watcher of watchers) watcher.close();
-        done(init(new WatchOutput(), { cyclesCompleted, path: params.diagram }));
+        resume(Effect.succeed(init(new WatchOutput(), { cyclesCompleted, path: params.diagram })));
       };
 
       const onSettle = async () => {
@@ -70,9 +75,16 @@ export const watchOp: Operation<WatchParams, WatchOutput> = {
       } catch (err) {
         process.off('SIGINT', cleanup);
         for (const watcher of watchers) watcher.close();
-        throw init(new WatchOpError(), { stage: 'setup_watch', cause: err });
+        resume(Effect.fail(fail('setup_watch', err)));
+        return;
       }
+
+      // Runs only on interruption; the normal path already did all of this in cleanup().
+      return Effect.sync(() => {
+        process.off('SIGINT', cleanup);
+        if (debounceTimer !== undefined) clearTimeout(debounceTimer);
+        for (const watcher of watchers) watcher.close();
+      });
     });
-  },
-  exitCode: () => 0,
-};
+  }),
+});

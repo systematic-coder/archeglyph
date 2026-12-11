@@ -7,8 +7,8 @@ import { join } from 'node:path';
 import { MERMAID_WARN_CHARS, MERMAID_WARN_EDGES } from '@archeglyph/core/mermaid';
 
 import { createOpContext, type OpContext } from '../op';
+import { OpError } from '../op_error';
 import { REGISTRY } from '../registry';
-import { MermaidOpError } from './mermaid_op_error';
 
 const byName = (): (typeof REGISTRY)[number] => {
   const op = REGISTRY.find((o): boolean => o.name === 'mermaid');
@@ -87,11 +87,12 @@ describe('mermaid op', () => {
     expect((await readFile(out.outPath, 'utf8')).split('\n')[0]).toBe('flowchart TB');
   });
 
-  test('a missing diagram rejects with a load-stage MermaidOpError', async () => {
+  test('a missing diagram rejects with a load-stage OpError', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'archeglyph-mermaid-'));
     const err = await byName().execute({ diagram: join(dir, 'nope.diag.json') }, createOpContext(dir)).catch((e: unknown) => e);
-    expect(err).toBeInstanceOf(MermaidOpError);
-    expect((err as MermaidOpError).stage).toBe('load');
+    expect(err).toBeInstanceOf(OpError);
+    expect((err as OpError).op).toBe('mermaid');
+    expect((err as OpError).stage).toBe('load');
   });
 
   test('crossing the edge limit warns once with the count, and still writes', async () => {

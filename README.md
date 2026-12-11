@@ -306,6 +306,7 @@ The ones that shape everything else:
 - **Kernel + adapters** — core is general; archegraph is one importer
 - **Host-agnostic visual editor** — abstract HostAdapter; standalone web (v1), VS Code extension (later), native (later)
 - **Structural defaults in code, stylistic in schema** — schema captures data; merge mechanics live in code
+- **Groupings are transparent to the graph** — a `GROUPING` element only gathers members and is never an edge endpoint. That is what makes it safe to dissolve, contract, expand, draw or delete a grouping without changing any relationship or any entity's nearest-entity ancestor. Anything that takes edges is an `ENTITY` container, which may be open or closed but never dissolved (`proto/content.proto`, `ElementRole`)
 
 ## A note on agent-local files
 

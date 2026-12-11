@@ -6,8 +6,8 @@ import type { Theme } from '@archeglyph/proto/gen/theme_pb';
 import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { readText, pathExists, fromResult, fromResultPromise } from '../op_effect';
-import { loadDiagram, loadStylesheet, loadTheme } from '@archeglyph/core/loaders';
+import { readText, pathExists, fromResult } from '../op_effect';
+import { loadDiagramE, loadStylesheetE } from '@archeglyph/core/loaders';
 import { ValidatorImpl } from '@archeglyph/core/validator/validator';
 import { ValidateRequest } from '@archeglyph/core/validator/validate_request';
 import { resolvePipeline } from '@archeglyph/core/pipeline';
@@ -33,7 +33,7 @@ export const validateOp: Operation<ValidateParams, ValidateOutput> = effectOp<Va
     const stagesRun: string[] = [];
 
     const diagramText = yield* readText(fail, 'load', resolve(ctx.projectRoot, params.diagram));
-    const diagram = yield* fromResultPromise(fail, 'load', () => loadDiagram(diagramText));
+    const diagram = yield* loadDiagramE(diagramText).pipe(Effect.mapError((e) => fail('load', e)));
     stagesRun.push('load');
 
     const stylePath = params.style !== undefined
@@ -47,7 +47,7 @@ export const validateOp: Operation<ValidateParams, ValidateOutput> = effectOp<Va
     let stylesheet: Stylesheet | undefined;
     if (styleExists) {
       const styleText = yield* readText(fail, 'load', stylePath);
-      stylesheet = yield* fromResultPromise(fail, 'load', () => loadStylesheet(styleText));
+      stylesheet = yield* loadStylesheetE(styleText).pipe(Effect.mapError((e) => fail('load', e)));
     }
 
     // After the stylesheet load: supplied, it brings the stylesheet-to-graph

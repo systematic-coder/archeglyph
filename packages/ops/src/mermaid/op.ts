@@ -2,7 +2,7 @@
 
 import { Effect } from 'effect';
 import { resolve } from 'node:path';
-import { loadDiagram, loadStylesheet } from '@archeglyph/core/loaders';
+import { loadDiagramE, loadStylesheetE } from '@archeglyph/core/loaders';
 import { MERMAID_WARN_CHARS, MERMAID_WARN_EDGES, toMermaid } from '@archeglyph/core/mermaid';
 import { FilterRequest } from '@archeglyph/core/resolver/filter_request';
 import { VisibilityFilterImpl } from '@archeglyph/core/resolver/visibility_filter';
@@ -10,7 +10,7 @@ import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import { init } from '@archeglyph/proto/util/init';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { readText, writeText, pathExists, fromResult, fromResultPromise } from '../op_effect';
+import { readText, writeText, pathExists, fromResult } from '../op_effect';
 import { deriveOutPath } from '../render/op';
 import { deriveDefaultStylePath } from '../style_path';
 import { MermaidOutput } from './mermaid_output';
@@ -26,7 +26,7 @@ export const mermaidOp: Operation<MermaidParams, MermaidOutput> = effectOp<Merma
   run: Effect.fn('mermaid.run')(function* (params: MermaidParams, ctx: OpContext) {
     const diagramPath = resolve(ctx.projectRoot, params.diagram);
     const diagramText = yield* readText(fail, 'load', diagramPath);
-    const diagram = yield* fromResultPromise(fail, 'load', () => loadDiagram(diagramText));
+    const diagram = yield* loadDiagramE(diagramText).pipe(Effect.mapError((e) => fail('load', e)));
 
     const stylePath = params.style !== undefined
       ? resolve(ctx.projectRoot, params.style)
@@ -35,7 +35,7 @@ export const mermaidOp: Operation<MermaidParams, MermaidOutput> = effectOp<Merma
     let stylesheet: Stylesheet | undefined;
     if (styleExists) {
       const styleText = yield* readText(fail, 'load', stylePath);
-      stylesheet = yield* fromResultPromise(fail, 'load', () => loadStylesheet(styleText));
+      stylesheet = yield* loadStylesheetE(styleText).pipe(Effect.mapError((e) => fail('load', e)));
     }
 
     const filtered = yield* fromResult(

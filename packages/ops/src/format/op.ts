@@ -4,8 +4,8 @@ import { Effect } from 'effect';
 import { resolve } from 'node:path';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { readText, fromResultPromise } from '../op_effect';
-import { loadDiagram, loadStylesheet, loadTheme } from '@archeglyph/core/loaders';
+import { readText } from '../op_effect';
+import { loadDiagramE, loadStylesheetE, loadThemeE } from '@archeglyph/core/loaders';
 import { DiagramSchema } from '@archeglyph/proto/gen/content_pb';
 import { StylesheetSchema } from '@archeglyph/proto/gen/style_pb';
 import { ThemeSchema } from '@archeglyph/proto/gen/theme_pb';
@@ -28,13 +28,13 @@ export const formatOp: Operation<FormatParams, FormatOutput> = effectOp<FormatPa
 
     let json: string;
     if (params.file.endsWith('.diag.json')) {
-      const diagram = yield* fromResultPromise(fail, 'parse', () => loadDiagram(text));
+      const diagram = yield* loadDiagramE(text).pipe(Effect.mapError((e) => fail('parse', e)));
       json = toJson(DiagramSchema, diagram);
     } else if (params.file.endsWith('.style.json')) {
-      const stylesheet = yield* fromResultPromise(fail, 'parse', () => loadStylesheet(text));
+      const stylesheet = yield* loadStylesheetE(text).pipe(Effect.mapError((e) => fail('parse', e)));
       json = toJson(StylesheetSchema, stylesheet);
     } else if (params.file.endsWith('.theme.json')) {
-      const theme = yield* fromResultPromise(fail, 'parse', () => loadTheme(text));
+      const theme = yield* loadThemeE(text).pipe(Effect.mapError((e) => fail('parse', e)));
       json = toJson(ThemeSchema, theme);
     } else {
       return yield* Effect.fail(fail('dispatch', new Error(`unrecognised extension: ${params.file}`)));

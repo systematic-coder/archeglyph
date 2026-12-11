@@ -3,7 +3,7 @@
 import { Effect } from 'effect';
 import { resolve } from 'node:path';
 import { create } from '@bufbuild/protobuf';
-import { loadDiagram, loadStylesheet } from '@archeglyph/core/loaders';
+import { loadDiagramE, loadStylesheetE } from '@archeglyph/core/loaders';
 import {
   StylesheetSchema,
   ElementStyleEntrySchema,
@@ -14,7 +14,7 @@ import { childrenIndex, isGroupLike } from '@archeglyph/core/resolver/element_fo
 import { toJson } from '@archeglyph/proto/util/json';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { readText, writeText, pathExists, fromResultPromise } from '../op_effect';
+import { readText, writeText, pathExists } from '../op_effect';
 import { type BindParams, bindParamsSchema } from './bind_params';
 import { BindOutput } from './bind_output';
 import { parsePredicate } from './predicate';
@@ -32,7 +32,7 @@ export const bindOp: Operation<BindParams, BindOutput> = effectOp<BindParams, Bi
   run: Effect.fn('bind.run')(function* (params: BindParams, ctx: OpContext) {
     const diagramPath = resolve(ctx.projectRoot, params.diagram);
     const diagramText = yield* readText(fail, 'load_diagram', diagramPath);
-    const diagram = yield* fromResultPromise(fail, 'load_diagram', () => loadDiagram(diagramText));
+    const diagram = yield* loadDiagramE(diagramText).pipe(Effect.mapError((e) => fail('load_diagram', e)));
 
     const stylePath = params.style !== undefined
       ? resolve(ctx.projectRoot, params.style)
@@ -43,7 +43,7 @@ export const bindOp: Operation<BindParams, BindOutput> = effectOp<BindParams, Bi
     let stylesheet;
     if (styleExists) {
       const styleText = yield* readText(fail, 'load_style', stylePath);
-      stylesheet = yield* fromResultPromise(fail, 'load_style', () => loadStylesheet(styleText));
+      stylesheet = yield* loadStylesheetE(styleText).pipe(Effect.mapError((e) => fail('load_style', e)));
     } else {
       stylesheet = create(StylesheetSchema, { schemaVersion: STYLE_SCHEMA_VERSION });
     }

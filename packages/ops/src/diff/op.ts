@@ -5,11 +5,11 @@ import { relative, resolve } from 'node:path';
 import { ChangeType, DeltaSchema, type Delta } from '@archeglyph/proto/gen/content_pb';
 import { toJson } from '@archeglyph/proto/util/json';
 import { init } from '@archeglyph/proto/util/init';
-import { loadDiagram } from '@archeglyph/core/loaders';
+import { loadDiagramE } from '@archeglyph/core/loaders';
 import { diff } from '@archeglyph/core/diff';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { readText, writeText, fromResultPromise } from '../op_effect';
+import { readText, writeText } from '../op_effect';
 import { type DiffParams, diffParamsSchema } from './diff_params';
 import { DiffCounts, DiffOutput } from './diff_output';
 
@@ -39,7 +39,7 @@ function line(label: string, counts: DiffCounts): string | undefined {
 const read = (path: string, ctx: OpContext) =>
   Effect.gen(function* () {
     const text = yield* readText(fail, 'load', resolve(ctx.projectRoot, path));
-    return yield* fromResultPromise(fail, 'load', () => loadDiagram(text));
+    return yield* loadDiagramE(text).pipe(Effect.mapError((e) => fail('load', e)));
   });
 
 export const diffOp: Operation<DiffParams, DiffOutput> = effectOp<DiffParams, DiffOutput>({

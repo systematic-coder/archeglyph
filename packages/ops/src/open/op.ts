@@ -3,7 +3,7 @@
 import { Effect } from 'effect';
 import { resolve } from 'node:path';
 import { create } from '@bufbuild/protobuf';
-import { loadDiagram, loadStylesheet } from '@archeglyph/core/loaders';
+import { loadDiagramE, loadStylesheetE } from '@archeglyph/core/loaders';
 import { FilterRequest } from '@archeglyph/core/resolver/filter_request';
 import { hiddenOutside, openSet } from '@archeglyph/core/resolver/focus';
 import { VisibilityFilterImpl } from '@archeglyph/core/resolver/visibility_filter';
@@ -18,7 +18,7 @@ import { init } from '@archeglyph/proto/util/init';
 import { toJson } from '@archeglyph/proto/util/json';
 import { effectOp, type Operation, type OpContext } from '../op';
 import { failFor } from '../op_error';
-import { fromResult, fromResultPromise, pathExists, readText, writeText } from '../op_effect';
+import { fromResult, pathExists, readText, writeText } from '../op_effect';
 import { deriveDefaultStylePath } from '../style_path';
 import { OpenOutput } from './open_output';
 import { type OpenParams, openParamsSchema } from './open_params';
@@ -37,7 +37,7 @@ export const openOp: Operation<OpenParams, OpenOutput> = effectOp<OpenParams, Op
   run: Effect.fn('open.run')(function* (params: OpenParams, ctx: OpContext) {
     const diagramPath = resolve(ctx.projectRoot, params.diagram);
     const diagramText = yield* readText(fail, 'load_diagram', diagramPath);
-    const diagramResult = yield* fromResultPromise(fail, 'load_diagram', () => loadDiagram(diagramText));
+    const diagramResult = yield* loadDiagramE(diagramText).pipe(Effect.mapError((e) => fail('load_diagram', e)));
     const elements = diagramResult.graph?.elements ?? {};
 
     const unknown = params.id.filter((id: string): boolean => elements[id] === undefined);
@@ -54,7 +54,7 @@ export const openOp: Operation<OpenParams, OpenOutput> = effectOp<OpenParams, Op
     let stylesheet = create(StylesheetSchema, { schemaVersion: STYLE_SCHEMA_VERSION });
     if (styleExists) {
       const styleText = yield* readText(fail, 'load_style', stylePath);
-      stylesheet = yield* fromResultPromise(fail, 'load_style', () => loadStylesheet(styleText));
+      stylesheet = yield* loadStylesheetE(styleText).pipe(Effect.mapError((e) => fail('load_style', e)));
     }
 
     // A view is the open depth, which containers are explicitly open, what is

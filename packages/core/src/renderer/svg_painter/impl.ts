@@ -204,7 +204,15 @@ type ViewBoxExtents = {
   height: number;
 };
 
-function viewBoxExtents(diagram: LaidOutDiagram): ViewBoxExtents {
+type ContentBounds = {
+  minX: number;
+  minY: number;
+  maxX: number;
+  maxY: number;
+};
+
+// Undefined when the diagram has nothing to draw.
+function contentBounds(diagram: LaidOutDiagram): ContentBounds | undefined {
   let minX: number = Infinity;
   let minY: number = Infinity;
   let maxX: number = -Infinity;
@@ -244,16 +252,50 @@ function viewBoxExtents(diagram: LaidOutDiagram): ViewBoxExtents {
   }
 
   if (minX === Infinity) {
+    return undefined;
+  }
+  return { minX, minY, maxX, maxY };
+}
+
+// A frame needs both components finite and positive; anything else is unset.
+function validFrame(diagram: LaidOutDiagram): Vec2 | undefined {
+  const size: Vec2 | undefined = diagram.canvas?.frameSize;
+  if (size === undefined) { return undefined; }
+  const ok: boolean = Number.isFinite(size.x) && Number.isFinite(size.y) && size.x > 0 && size.y > 0;
+  return ok ? size : undefined;
+}
+
+function viewBoxExtents(diagram: LaidOutDiagram): ViewBoxExtents {
+  const bounds: ContentBounds | undefined = contentBounds(diagram);
+  const frame: Vec2 | undefined = validFrame(diagram);
+
+  if (frame !== undefined) {
+    const cx: number = bounds === undefined ? 0 : (bounds.minX + bounds.maxX) / 2;
+    const cy: number = bounds === undefined ? 0 : (bounds.minY + bounds.maxY) / 2;
+    return { x: cx - frame.x / 2, y: cy - frame.y / 2, width: frame.x, height: frame.y };
+  }
+  if (bounds === undefined) {
     return { x: 0, y: 0, width: 100, height: 100 };
   }
 
   const pad: number = 16;
   return {
-    x: minX - pad,
-    y: minY - pad,
-    width: maxX - minX + 2 * pad,
-    height: maxY - minY + 2 * pad,
+    x: bounds.minX - pad,
+    y: bounds.minY - pad,
+    width: bounds.maxX - bounds.minX + 2 * pad,
+    height: bounds.maxY - bounds.minY + 2 * pad,
   };
+}
+
+// True when the content does not fit the frame's safe area (frame less the
+// inset on every side). False without a valid frame or without content.
+export function frameOverflow(diagram: LaidOutDiagram): boolean {
+  const frame: Vec2 | undefined = validFrame(diagram);
+  const bounds: ContentBounds | undefined = contentBounds(diagram);
+  if (frame === undefined || bounds === undefined) { return false; }
+  const inset: number = diagram.canvas?.frameInset ?? 0;
+  return bounds.maxX - bounds.minX > frame.x - 2 * inset
+    || bounds.maxY - bounds.minY > frame.y - 2 * inset;
 }
 
 export function viewBox(diagram: LaidOutDiagram): string {

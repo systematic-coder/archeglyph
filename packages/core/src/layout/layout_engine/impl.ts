@@ -21,7 +21,10 @@ import { measureLabel } from '../../text/font_metrics';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from '../default_size';
 import { fitLabel } from '../../text/label_fit';
 import { boundsFromRect, type Bounds } from '../../geometry/bounds';
-import { Ok, Result } from '@archeglyph/proto/util/result';
+import { Result } from '@archeglyph/proto/util/result';
+import { Effect, Layer } from 'effect';
+import { toPromiseResult } from '../../effect_compat';
+import { adapterFromPromise, LayoutAdapterService, LayoutEngineService } from '../layout_service';
 import { init } from '@archeglyph/proto/util/init';
 
 export interface LayoutEngine {
@@ -80,66 +83,71 @@ function labelRoom(
 }
 
 export class LayoutEngineImpl implements LayoutEngine {
-  constructor(private readonly adapter: LayoutAdapter) {}
+  /** Optional only so LayoutEngineLive can reuse layoutE with the adapter supplied as a service. */
+  constructor(private readonly adapter?: LayoutAdapter) {}
 
   private isFullyPinned(diagram: ResolvedDiagram): boolean {
     return Object.values(diagram.nodes).every(node => node.layout?.position !== undefined)
       && Object.values(diagram.groups).every(group => group.layout?.position !== undefined);
   }
 
-  async layout(request: LayoutRequest): Promise<Result<LaidOutDiagram, LayoutError>> {
-    if (this.isFullyPinned(request.diagram)) {
-      return Ok(this.layoutFromPins(request.diagram));
-    }
+  layout(request: LayoutRequest): Promise<Result<LaidOutDiagram, LayoutError>> {
+    return toPromiseResult(this.layoutE(request).pipe(
+      Effect.provideService(LayoutAdapterService, adapterFromPromise(this.adapter!)),
+    ));
+  }
 
-    // Some pinned, some not. ELK cannot be asked to respect the pinned ones --
-    // elk.layered ignores fixed positions outright and elk.fixed places
-    // nothing -- so the newcomers are seeded beside whatever they connect to
-    // and the result is built from written positions, exactly as the
-    // fully-pinned path does. ELK is consulted for ARRANGEMENT inside
-    // seedPositions, never for where the pinned elements go.
-    const pinned = pinnedPositions(request.diagram);
-    if (pinned.size > 0) {
-      const seeded = await this.adapter.seedPositions(request.diagram, pinned);
-      return Ok(this.layoutFromPins(withSeededPositions(request.diagram, seeded)));
-    }
+  layoutE(request: LayoutRequest): Effect.Effect<LaidOutDiagram, LayoutError, LayoutAdapterService> {
+    return Effect.gen({ self: this }, function* () {
+      const adapter = yield* LayoutAdapterService;
+      if (this.isFullyPinned(request.diagram)) {
+        return this.layoutFromPins(request.diagram);
+      }
 
-    const result = await this.adapter.runLayout(request.diagram);
-    if (result.kind === 'err') {
-      return result;
-    }
+      // Some pinned, some not. ELK cannot be asked to respect the pinned ones --
+      // elk.layered ignores fixed positions outright and elk.fixed places
+      // nothing -- so the newcomers are seeded beside whatever they connect to
+      // and the result is built from written positions, exactly as the
+      // fully-pinned path does. ELK is consulted for ARRANGEMENT inside
+      // seedPositions, never for where the pinned elements go.
+      const pinned = pinnedPositions(request.diagram);
+      if (pinned.size > 0) {
+        const seeded = yield* adapter.seedPositions(request.diagram, pinned);
+        return this.layoutFromPins(withSeededPositions(request.diagram, seeded));
+      }
 
-    this.absolutizePositions(result.value);
-    const laid = result.value;
-    for (const node of Object.values(laid.nodes)) {
-      const position = request.diagram.nodes[node.id]?.layout?.position;
-      if (position !== undefined) {
-        const parent = node.parentGroup === undefined ? undefined : laid.groups[node.parentGroup];
-        node.position = parent === undefined
-          ? position
-          : create(Vec2Schema, { x: parent.position.x + position.x, y: parent.position.y + position.y });
+      const laid = yield* adapter.runLayout(request.diagram);
+      this.absolutizePositions(laid);
+      for (const node of Object.values(laid.nodes)) {
+        const position = request.diagram.nodes[node.id]?.layout?.position;
+        if (position !== undefined) {
+          const parent = node.parentGroup === undefined ? undefined : laid.groups[node.parentGroup];
+          node.position = parent === undefined
+            ? position
+            : create(Vec2Schema, { x: parent.position.x + position.x, y: parent.position.y + position.y });
+        }
       }
-    }
-    for (const group of Object.values(laid.groups)) {
-      const position = request.diagram.groups[group.id]?.layout?.position;
-      if (position !== undefined) {
-        const parent = group.parentGroup === undefined ? undefined : laid.groups[group.parentGroup];
-        group.position = parent === undefined
-          ? position
-          : create(Vec2Schema, { x: parent.position.x + position.x, y: parent.position.y + position.y });
+      for (const group of Object.values(laid.groups)) {
+        const position = request.diagram.groups[group.id]?.layout?.position;
+        if (position !== undefined) {
+          const parent = group.parentGroup === undefined ? undefined : laid.groups[group.parentGroup];
+          group.position = parent === undefined
+            ? position
+            : create(Vec2Schema, { x: parent.position.x + position.x, y: parent.position.y + position.y });
+        }
       }
-    }
-    for (const edge of Object.values(laid.edges)) {
-      const waypoints = request.diagram.edges[edge.id]?.layout?.waypoints;
-      if (waypoints !== undefined && waypoints.length > 0) {
-        edge.sections = [init(new EdgeSection(), {
-          startPoint: waypoints[0],
-          endPoint: waypoints[waypoints.length - 1],
-          bendPoints: waypoints.slice(1, -1),
-        })];
+      for (const edge of Object.values(laid.edges)) {
+        const waypoints = request.diagram.edges[edge.id]?.layout?.waypoints;
+        if (waypoints !== undefined && waypoints.length > 0) {
+          edge.sections = [init(new EdgeSection(), {
+            startPoint: waypoints[0],
+            endPoint: waypoints[waypoints.length - 1],
+            bendPoints: waypoints.slice(1, -1),
+          })];
+        }
       }
-    }
-    return Ok(laid);
+      return laid;
+    });
   }
 
   private layoutFromPins(diagram: ResolvedDiagram): LaidOutDiagram {
@@ -325,3 +333,15 @@ export class LayoutEngineImpl implements LayoutEngine {
     }
   }
 }
+
+/** Effect-native layout engine. Requires LayoutAdapterService; the adapter is supplied per call. */
+export const LayoutEngineLive: Layer.Layer<LayoutEngineService, never, LayoutAdapterService> = Layer.effect(
+  LayoutEngineService,
+  Effect.gen(function* () {
+    const adapter = yield* LayoutAdapterService;
+    const engine = new LayoutEngineImpl();
+    return {
+      layout: (request) => engine.layoutE(request).pipe(Effect.provideService(LayoutAdapterService, adapter)),
+    };
+  }),
+);

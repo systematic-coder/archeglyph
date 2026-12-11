@@ -2,6 +2,9 @@
 
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from './default_size';
 import { fitLabel } from '../text/label_fit';
+import { Effect, Layer } from 'effect';
+import { Elk } from './elk_service/impl';
+import { LayoutError } from './layout_error';
 
 import type { ELK } from 'elkjs';
 import { create } from '@bufbuild/protobuf';
@@ -127,11 +130,11 @@ function sizeOf(item: {
 }
 
 /** Positions every element without a position, without changing pinned elements. */
-export async function seedNewcomers(
+export const seedNewcomersE = (
   diagram: ResolvedDiagram,
   pinned: Map<string, Vec2>,
-  elk: ELK,
-): Promise<Map<string, Vec2>> {
+): Effect.Effect<Map<string, Vec2>, LayoutError, Elk> => Effect.gen(function* () {
+  const elk = yield* Elk;
   const pinnedOrigins = absoluteOrigins(diagram, pinned, new Map());
   const absolutePin = (id: string): Vec2 | undefined => {
     const pin = pinned.get(id);
@@ -231,7 +234,7 @@ export async function seedNewcomers(
       .filter(edge => included.has(edge.source) && included.has(edge.target))
       .sort((a, b) => a.id.localeCompare(b.id))
       .map(edge => ({ id: edge.id, sources: [edge.source], targets: [edge.target] }));
-    const laidOut = await elk.layout({
+    const laidOut = yield* elk.layout({
       id: `seed-${[...component].sort()[0]}`,
       children,
       edges,
@@ -297,4 +300,20 @@ export async function seedNewcomers(
     relative.set(id, vec2(own.x - parent.x, own.y - parent.y));
   }
   return relative;
+});
+
+/**
+ * Promise facade over seedNewcomersE. The ELK instance is used as passed:
+ * a rejection from elk.layout reaches the caller as the same error object,
+ * exactly as before (no LayoutError mapping on this path).
+ */
+export function seedNewcomers(
+  diagram: ResolvedDiagram,
+  pinned: Map<string, Vec2>,
+  elk: ELK,
+): Promise<Map<string, Vec2>> {
+  const passthrough = Layer.succeed(Elk, {
+    layout: (graph) => Effect.promise(() => elk.layout(graph)),
+  });
+  return Effect.runPromise(seedNewcomersE(diagram, pinned).pipe(Effect.provide(passthrough)));
 }

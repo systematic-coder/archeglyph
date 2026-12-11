@@ -12,7 +12,7 @@
 //
 // Needs `archegraph` on PATH (it runs the TypeScript scanner, so it needs `npx`).
 //
-// Usage: bun --conditions browser scripts/code_view.ts [--out docs/img/code-view.svg]
+// Usage: bun --conditions browser scripts/code_view.ts [--out docs/img/code-view.svg] [--theme light|dark|blueprint|<path>]
 
 import { spawnSync } from 'node:child_process';
 import { mkdtempSync } from 'node:fs';
@@ -38,6 +38,11 @@ const KIND = 'invocation';
 const outAt: number = process.argv.indexOf('--out');
 const out: string = resolve(ROOT, outAt === -1 ? 'docs/img/code-view.svg' : (process.argv[outAt + 1] ?? ''));
 
+const themeAt: number = process.argv.indexOf('--theme');
+// Default: a dark theme on elevarium's palette, with a hue per code kind.
+const DEFAULT_THEME = resolve(import.meta.dir, 'code_view.theme.json');
+const theme: string = themeAt === -1 ? DEFAULT_THEME : (process.argv[themeAt + 1] ?? DEFAULT_THEME);
+
 function run(command: string, args: string[]): void {
   const result = spawnSync(command, args, { cwd: ROOT, encoding: 'utf8', stdio: ['ignore', 'inherit', 'inherit'] });
   if (result.status !== 0) {
@@ -59,6 +64,6 @@ run('bun', [
   ...PICKS.flatMap((id: string): string[] => ['--id', id]),
   '--depth', String(DEPTH), '--hops', String(HOPS), '--kind', KIND,
 ]);
-run('bun', [CLI, 'render', '--diagram', diagram, '--theme', 'light', '--out', out]);
+run('bun', [CLI, 'render', '--diagram', diagram, '--theme', theme, '--out', out]);
 
 console.log(`wrote ${out}`);

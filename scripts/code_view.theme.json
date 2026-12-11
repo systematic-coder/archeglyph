@@ -1,0 +1,504 @@
+{
+  "schemaVersion": 1,
+  "name": "diagram-quiet-kinds",
+  "tokens": {
+    "palette": {
+      "ground": "#0b0d12",
+      "panel": "#151923",
+      "ink": "#f5f7fa",
+      "dim": "#8a93a6",
+      "line": "#3a4150",
+      "accent": "#4f8cff",
+      "violet": "#a78bfa",
+      "teal": "#3fb8a5",
+      "amber": "#e0a458",
+      "rose": "#e5738f",
+      "green": "#6fcf8f"
+    },
+    "fonts": {
+      "body": {
+        "family": "Helvetica Neue, Helvetica, Arial, sans-serif"
+      },
+      "mono": {
+        "family": "Menlo, ui-monospace, Consolas, monospace"
+      }
+    },
+    "sizes": {
+      "stroke_thin": 1,
+      "font_small": 14,
+      "font_normal": 18,
+      "font_large": 22
+    },
+    "roles": {
+      "node_outline": "$palette.accent",
+      "node_fill": "$palette.panel",
+      "node_glow": "$palette.accent",
+      "node_label": "$palette.ink",
+      "node_label_background": "$palette.panel",
+      "node_decoration": "$palette.accent",
+      "edge_stroke": "$palette.dim",
+      "edge_glow": "$palette.dim",
+      "edge_label": "$palette.dim",
+      "edge_label_background": "$palette.ground",
+      "group_outline": "$palette.line",
+      "group_fill": "$palette.line",
+      "group_glow": "$palette.line",
+      "group_label": "$palette.dim",
+      "group_label_background": "$palette.ground",
+      "group_decoration": "$palette.line",
+      "annotation_outline": "$palette.line",
+      "annotation_fill": "$palette.line",
+      "annotation_glow": "$palette.line",
+      "annotation_label": "$palette.dim",
+      "annotation_label_background": "$palette.ground",
+      "annotation_decoration": "$palette.line",
+      "annotation_callout": "$palette.line",
+      "annotation_callout_glow": "$palette.line",
+      "background": "$palette.ground",
+      "kind_struct": "$palette.violet",
+      "kind_interface": "$palette.teal",
+      "kind_enum": "$palette.amber",
+      "kind_method": "$palette.green",
+      "kind_constant": "$palette.rose",
+      "kind_field": "$palette.dim"
+    },
+    "dashes": {
+      "dashed": "5,4",
+      "dotted": "2,3"
+    }
+  },
+  "nodeComponents": [
+    {
+      "name": "glyph",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.node_outline"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "struct",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_struct"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "interface",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_interface"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "enum",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_enum"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "method",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_method"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "constant",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_constant"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    },
+    {
+      "name": "field",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 6,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_field"
+          },
+          "width": 1.5
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.node_fill"
+          },
+          "opacity": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.node_label"
+        },
+        "size": 20
+      }
+    }
+  ],
+  "edgeComponents": [
+    {
+      "name": "glyph",
+      "connection": {
+        "stroke": {
+          "color": {
+            "value": "$roles.edge_stroke"
+          },
+          "width": 1.5
+        },
+        "arrowheads": {
+          "start": "ARROWHEAD_NONE",
+          "end": "ARROWHEAD_FILLED"
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.edge_label"
+        },
+        "size": 16
+      }
+    }
+  ],
+  "groupComponents": [
+    {
+      "name": "glyph",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.group_outline"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.group_label"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "struct",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_struct"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_struct"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "interface",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_interface"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_interface"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "enum",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_enum"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_enum"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "method",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_method"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_method"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "constant",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_constant"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_constant"
+        },
+        "size": 16
+      }
+    },
+    {
+      "name": "field",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 8,
+        "stroke": {
+          "color": {
+            "value": "$roles.kind_field"
+          },
+          "width": 1,
+          "customDasharray": "5,4"
+        },
+        "fill": {
+          "color": {
+            "value": "$roles.group_fill"
+          },
+          "opacity": 0
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.kind_field"
+        },
+        "size": 16
+      }
+    }
+  ],
+  "annotationComponents": [
+    {
+      "name": "glyph",
+      "shape": {
+        "standard": "SHAPE_RECT",
+        "cornerRadius": 4,
+        "stroke": {
+          "color": {
+            "value": "$roles.annotation_outline"
+          },
+          "width": 1
+        }
+      },
+      "typography": {
+        "font": "$fonts.body",
+        "color": {
+          "value": "$roles.annotation_label"
+        },
+        "size": 14
+      },
+      "callout": {
+        "stroke": {
+          "color": {
+            "value": "$roles.annotation_callout"
+          },
+          "width": 1,
+          "customDasharray": "2,3"
+        }
+      }
+    }
+  ],
+  "defaultNodeComponent": "glyph",
+  "defaultEdgeComponent": "glyph",
+  "defaultGroupComponent": "glyph",
+  "defaultAnnotationComponent": "glyph"
+}

@@ -5,5 +5,7 @@
 // directory-style imports (`from '../<dir>'`) resolve to <dir>/index.ts.
 
 export * from './op';
+export * from './op_error';
+export * from './op_effect';
 export * from './registry';
 export * from './zod_argv';

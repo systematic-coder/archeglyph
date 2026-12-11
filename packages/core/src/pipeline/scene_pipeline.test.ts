@@ -92,3 +92,10 @@ describe('E variants', () => {
       }),
     ));
 });
+
+describe('error tags', () => {
+  test('PipelineError and LayoutError carry the same _tag discriminant as LoadError and OpError', () => {
+    expect(new PipelineError()._tag).toBe('PipelineError');
+    expect(new LayoutError()._tag).toBe('LayoutError');
+  });
+});

@@ -110,7 +110,7 @@ describe('testgen_pipeline__renderPipeline', () => {
         const diagram: Diagram = emptyDiagram();
         const layoutEngine: LayoutEngine = {
           async layout(_request: LayoutRequest): Promise<Result<LaidOutDiagram, LayoutError>> {
-            return Err({ message: 'layout failed' });
+            return Err(init(new LayoutError(), { message: 'layout failed' }));
           },
         };
         const result = await renderPipeline(diagram, undefined, new Map<string, Theme>(), layoutEngine, value);

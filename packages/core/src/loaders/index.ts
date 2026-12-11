@@ -1,60 +1,47 @@
 // SPDX-License-Identifier: MPL-2.0
 //
-// Boundary adapter (docs/style-guide.md §3.7): Result-wrapping facade over
-// the throwing `Loader` interface. Pure-logic callers in core/ get
-// non-throwing `Result<T, LoadError>` from here; try/catch stays
-// sequestered to this file.
+// Boundary adapter (docs/style-guide.md §3.7): Effect programs call the
+// `loadXE` functions; Promise<Result> facades (`loadX`) stay for the editor
+// and tests. The throwing `Loader` interface is wrapped at the call site and
+// `LoaderImpl` itself is untouched.
 
 import { type Delta, type Diagram } from '@archeglyph/proto/gen/content_pb';
 import { type Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import { type Theme } from '@archeglyph/proto/gen/theme_pb';
-import { type Result, Ok, Err } from '@archeglyph/proto/util/result';
+import { type Result } from '@archeglyph/proto/util/result';
+import { Effect } from 'effect';
+import { toPromiseResult } from '../effect_compat';
 import { type Loader } from './loader';
-import { LoadRequest } from './load_request';
+import { LoadError } from './load_error';
 import { LoaderImpl } from './impl_loader';
 
-export interface LoadError {
-  readonly message: string;
-}
+export { LoadError } from './load_error';
 
 const loader: Loader = new LoaderImpl();
 
-export async function loadDiagram(text: string): Promise<Result<Diagram, LoadError>> {
-  try {
-    const request: LoadRequest = { text };
-    const diagram: Diagram = await loader.loadDiagram(request);
-    return Ok(diagram);
-  } catch (e) {
-    return Err({ message: (e as Error).message });
-  }
-}
+const toLoadError = (cause: unknown): LoadError =>
+  new LoadError({ message: cause instanceof Error ? cause.message : String(cause), cause });
 
-export async function loadStylesheet(text: string): Promise<Result<Stylesheet, LoadError>> {
-  try {
-    const request: LoadRequest = { text };
-    const stylesheet: Stylesheet = await loader.loadStylesheet(request);
-    return Ok(stylesheet);
-  } catch (e) {
-    return Err({ message: (e as Error).message });
-  }
-}
+export const loadDiagramE = (text: string): Effect.Effect<Diagram, LoadError> =>
+  Effect.tryPromise({ try: () => loader.loadDiagram({ text }), catch: toLoadError });
 
-export async function loadDelta(text: string): Promise<Result<Delta, LoadError>> {
-  try {
-    const request: LoadRequest = { text };
-    const delta: Delta = await loader.loadDelta(request);
-    return Ok(delta);
-  } catch (e) {
-    return Err({ message: (e as Error).message });
-  }
-}
+export const loadStylesheetE = (text: string): Effect.Effect<Stylesheet, LoadError> =>
+  Effect.tryPromise({ try: () => loader.loadStylesheet({ text }), catch: toLoadError });
 
-export async function loadTheme(text: string): Promise<Result<Theme, LoadError>> {
-  try {
-    const request: LoadRequest = { text };
-    const theme: Theme = await loader.loadTheme(request);
-    return Ok(theme);
-  } catch (e) {
-    return Err({ message: (e as Error).message });
-  }
-}
+export const loadDeltaE = (text: string): Effect.Effect<Delta, LoadError> =>
+  Effect.tryPromise({ try: () => loader.loadDelta({ text }), catch: toLoadError });
+
+export const loadThemeE = (text: string): Effect.Effect<Theme, LoadError> =>
+  Effect.tryPromise({ try: () => loader.loadTheme({ text }), catch: toLoadError });
+
+export const loadDiagram = (text: string): Promise<Result<Diagram, LoadError>> =>
+  toPromiseResult(loadDiagramE(text));
+
+export const loadStylesheet = (text: string): Promise<Result<Stylesheet, LoadError>> =>
+  toPromiseResult(loadStylesheetE(text));
+
+export const loadDelta = (text: string): Promise<Result<Delta, LoadError>> =>
+  toPromiseResult(loadDeltaE(text));
+
+export const loadTheme = (text: string): Promise<Result<Theme, LoadError>> =>
+  toPromiseResult(loadThemeE(text));

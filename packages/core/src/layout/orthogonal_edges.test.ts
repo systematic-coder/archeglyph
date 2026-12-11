@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'bun:test';
 import { create } from '@bufbuild/protobuf';
-import { EdgeLayoutSchema, EdgeRouting, ElementLayoutSchema, Vec2Schema } from '@archeglyph/proto/gen/style_pb';
+import { EdgeLayoutSchema, EdgeRouting, BoxLayoutSchema, ElementLayoutSchema, Vec2Schema } from '@archeglyph/proto/gen/style_pb';
 import { init } from '@archeglyph/proto/util/init';
 import * as edgeRouter from './edge_router';
 import { LayoutEngineImpl } from './layout_engine/impl';
@@ -19,7 +19,7 @@ const node = (id: string, x: number, y: number, parentGroup?: string) => init(ne
 });
 const group = (id: string, x: number, y: number, w: number, h: number, parentGroup?: string) => init(new ResolvedGroup(), {
   id, parentGroup, label: [],
-  layout: create(ElementLayoutSchema, { position: vec(x, y), size: vec(w, h) }),
+  layout: create(BoxLayoutSchema, { position: vec(x, y), size: vec(w, h) }),
 });
 const edge = (routing: EdgeRouting) => init(new ResolvedEdge(), {
   id: 'e', source: 'a', target: 'b', connection: {} as any, typography: {} as any,

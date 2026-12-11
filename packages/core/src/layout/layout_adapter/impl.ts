@@ -13,10 +13,14 @@ import { LaidOutGroup } from '../laid_out_group';
 import { LaidOutNode } from '../laid_out_node';
 import { LayoutError } from '../layout_error';
 import { ResolvedDiagram } from '../../resolver/resolved_diagram';
-import { Err, Ok, Result } from '@archeglyph/proto/util/result';
+import { Result } from '@archeglyph/proto/util/result';
 import { measureLabel } from '../../text/font_metrics';
 import { fitLabel } from '../../text/label_fit';
-import { seedNewcomers } from '../seed_newcomers';
+import { seedNewcomersE } from '../seed_newcomers';
+import { Effect, Layer } from 'effect';
+import { Elk, elkFrom } from '../elk_service/impl';
+import { LayoutAdapterService } from '../layout_service/impl';
+import { toPromiseResult } from '../../effect_compat';
 import { init } from '@archeglyph/proto/util/init';
 
 export interface LayoutAdapter {
@@ -93,14 +97,17 @@ function boxSize(
   return { width: Math.max(DEFAULT_WIDTH, fit.x), height: Math.max(DEFAULT_HEIGHT, fit.y) };
 }
 
-export class ElkAdapterImpl implements LayoutAdapter {
-  async seedPositions(diagram: ResolvedDiagram, pinned: Map<string, Vec2>): Promise<Map<string, Vec2>> {
-    return seedNewcomers(diagram, pinned, this.elk);
-  }
-
-  constructor(private readonly elk: ELK) {}
-
-  async runLayout(diagram: ResolvedDiagram): Promise<Result<LaidOutDiagram, LayoutError>> {
+/**
+ * Effect form of the layout adapter. runLayout is the former async method
+ * copied verbatim; the only change is that the ELK call goes through the Elk
+ * service. A rejected elk.layout arrives as a typed LayoutError (elkFrom),
+ * and the try/catch keeps mapping synchronous throws to the same LayoutError.
+ */
+export const elkAdapterE = {
+  seedPositions: (diagram: ResolvedDiagram, pinned: Map<string, Vec2>): Effect.Effect<Map<string, Vec2>, LayoutError, Elk> =>
+    seedNewcomersE(diagram, pinned),
+  runLayout: (diagram: ResolvedDiagram): Effect.Effect<LaidOutDiagram, LayoutError, Elk> => Effect.gen(function* () {
+    const elk = yield* Elk;
     try {
       // Build ELK compound nodes for non-superNode groups; leaf nodes for superNodes
       const groupElkNodes: Record<string, ElkNode> = {};
@@ -264,7 +271,7 @@ export class ElkAdapterImpl implements LayoutAdapter {
         })),
       };
 
-      const result = await this.elk.layout(elkGraph);
+      const result = yield* elk.layout(elkGraph);
 
       const nodePositions: Record<string, NodePosition> = {};
       const edgeSectionsRaw: Record<string, ElkSection[]> = {};
@@ -437,17 +444,45 @@ export class ElkAdapterImpl implements LayoutAdapter {
       const byId = <T extends { id: string }>(items: T[]): Record<string, T> =>
         Object.fromEntries(items.map((item: T): [string, T] => [item.id, item]));
 
-      return Ok(init(new LaidOutDiagram(), {
+      return init(new LaidOutDiagram(), {
         id: diagram.id,
         canvas: diagram.canvas,
         nodes: byId(nodes),
         edges: byId(edges),
         groups: byId(groups),
         annotations: byId(annotations),
-      }));
+      });
     } catch (e: unknown) {
       const message = e instanceof Error ? e.message : String(e);
-      return Err(init(new LayoutError(), { message }));
+      return yield* Effect.fail(init(new LayoutError(), { message }));
     }
+  }),
+};
+
+export class ElkAdapterImpl implements LayoutAdapter {
+  async seedPositions(diagram: ResolvedDiagram, pinned: Map<string, Vec2>): Promise<Map<string, Vec2>> {
+    // Pass-through: a rejection from elk.layout reaches the caller as the same error object, as before.
+    const passthrough = Layer.succeed(Elk, {
+      layout: (graph) => Effect.promise(() => this.elk.layout(graph)),
+    });
+    return Effect.runPromise(elkAdapterE.seedPositions(diagram, pinned).pipe(Effect.provide(passthrough)));
+  }
+
+  constructor(private readonly elk: ELK) {}
+
+  async runLayout(diagram: ResolvedDiagram): Promise<Result<LaidOutDiagram, LayoutError>> {
+    return toPromiseResult(elkAdapterE.runLayout(diagram).pipe(Effect.provide(elkFrom(this.elk))));
   }
 }
+
+/** Layer form: captures the Elk service once and provides it to each call. */
+export const ElkAdapterLive: Layer.Layer<LayoutAdapterService, never, Elk> = Layer.effect(
+  LayoutAdapterService,
+  Effect.gen(function* () {
+    const elk = yield* Elk;
+    return {
+      seedPositions: (diagram, pinned) => elkAdapterE.seedPositions(diagram, pinned).pipe(Effect.provideService(Elk, elk)),
+      runLayout: (diagram) => elkAdapterE.runLayout(diagram).pipe(Effect.provideService(Elk, elk)),
+    };
+  }),
+);

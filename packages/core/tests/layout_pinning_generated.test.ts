@@ -23,7 +23,7 @@ import {
   TypographySchema, Vec2Schema,
 } from '@archeglyph/proto/gen/style_pb';
 import * as edgeRouter from '../src/layout/edge_router';
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../src/layout/default_size';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from '../src/layout/default_size';
 import * as fontMetrics from '../src/text/font_metrics';
 import { ResolvedAnnotation } from '../src/resolver/resolved_annotation';
 import { ResolvedDiagram } from '../src/resolver/resolved_diagram';
@@ -730,8 +730,8 @@ describe('testgen_layout_engine__layoutFromPins', () => {
 
     test('node_size_missing_grows_past_the_default_for_a_long_label', () => {
         pinnedLaidOut({ x: DEFAULT_WIDTH + 80, y: DEFAULT_HEIGHT + 20 }, (laid) => {
-          expect(Object.values(laid.nodes)[0].size.x).toBe(DEFAULT_WIDTH + 80);
-          expect(Object.values(laid.nodes)[0].size.y).toBe(DEFAULT_HEIGHT + 20);
+          expect(Object.values(laid.nodes)[0].size.x).toBe(DEFAULT_WIDTH + 80 + 2 * LABEL_PADDING);
+          expect(Object.values(laid.nodes)[0].size.y).toBe(DEFAULT_HEIGHT + 20 + 2 * LABEL_PADDING);
         });
     });
 

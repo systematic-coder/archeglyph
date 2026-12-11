@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './default_size';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from './default_size';
+import { fitLabel } from '../text/label_fit';
 
 import type { ELK } from 'elkjs';
 import { create } from '@bufbuild/protobuf';
@@ -115,8 +116,14 @@ function absoluteOrigins(diagram: ResolvedDiagram, pinned: Map<string, Vec2>, se
   return origins;
 }
 
-function sizeOf(item: { layout?: { size?: Vec2 } }): Vec2 {
-  return item.layout?.size ?? vec2(DEFAULT_WIDTH, DEFAULT_HEIGHT);
+function sizeOf(item: {
+  layout?: { size?: Vec2 };
+  label?: ReadonlyArray<{ source: string }>;
+  typography?: { font?: string; size?: number };
+}): Vec2 {
+  if (item.layout?.size !== undefined) return item.layout.size;
+  const fit = fitLabel(item.label ?? [], item.typography, 16, LABEL_PADDING);
+  return vec2(Math.max(DEFAULT_WIDTH, fit.x), Math.max(DEFAULT_HEIGHT, fit.y));
 }
 
 /** Positions every element without a position, without changing pinned elements. */

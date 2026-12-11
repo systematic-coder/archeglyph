@@ -7,7 +7,7 @@ import { create, type MessageInitShape } from '@bufbuild/protobuf';
 import { CanvasStyleSchema, ColorSchema } from '@archeglyph/proto/gen/style_pb';
 import { LaidOutDiagram } from '../layout/laid_out_diagram';
 import { LaidOutNode } from '../layout/laid_out_node';
-import { backgroundRect, frameOverflow, viewBox } from './svg_painter';
+import { backgroundRect, contentSize, frameOverflow, frameOverflowMessage, viewBox } from './svg_painter';
 
 function diagramWith(canvas: MessageInitShape<typeof CanvasStyleSchema>, width: number = 100, withNode: boolean = true): LaidOutDiagram {
   const nodes: Record<string, LaidOutNode> = withNode
@@ -59,5 +59,19 @@ describe('canvas frame', () => {
     expect(vb).not.toContain('Infinity');
     expect(vb).not.toContain('NaN');
     expect(frameOverflow(d)).toBe(false);
+  });
+});
+
+describe('contentSize and frameOverflowMessage', () => {
+  test('contentSize is the content bounds size', () => {
+    expect(contentSize(diagramWith({}, 120))).toEqual({ x: 120, y: 50 });
+    expect(contentSize(diagramWith({}, 100, false))).toBeUndefined();
+  });
+
+  test('frameOverflowMessage has the exact text, or is undefined when it fits', () => {
+    expect(frameOverflowMessage(diagramWith({ frameSize: { x: 100, y: 50 }, frameInset: 10 }, 120)))
+      .toBe('content 120.00x50.00 exceeds the frame 100.00x50.00 minus inset 10.00; the output is clipped');
+    expect(frameOverflowMessage(diagramWith({ frameSize: { x: 100, y: 50 } }, 100))).toBeUndefined();
+    expect(frameOverflowMessage(diagramWith({}))).toBeUndefined();
   });
 });

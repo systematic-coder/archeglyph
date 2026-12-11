@@ -7,7 +7,7 @@ import type { Delta } from '@archeglyph/proto/gen/content_pb';
 import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import type { Operation, OpContext } from '../op';
 import { loadDelta, loadDiagram, loadStylesheet, loadTheme } from '@archeglyph/core/loaders';
-import { renderPipeline } from '@archeglyph/core/pipeline';
+import { renderPipelineDetailed } from '@archeglyph/core/pipeline';
 import { seedComponentBindings } from '@archeglyph/core/resolver/seed_bindings';
 import { create } from '@bufbuild/protobuf';
 import { StylesheetSchema } from '@archeglyph/proto/gen/style_pb';
@@ -91,11 +91,12 @@ export const renderOp: Operation<RenderParams, RenderOutput> = {
       ? seedComponentBindings(diagramResult.value, stylesheet ?? create(StylesheetSchema, { schemaVersion: STYLE_SCHEMA_VERSION }), themes.get('default'))
       : stylesheet;
     const layoutEngine = new LayoutEngineImpl(new ElkAdapterImpl(createNodeElk()));
-    const pipelineResult = await renderPipeline(diagramResult.value, seeded, themes, layoutEngine, delta);
+    const pipelineResult = await renderPipelineDetailed(diagramResult.value, seeded, themes, layoutEngine, delta);
     if (pipelineResult.kind === 'err') {
       throw init(new RenderOpError(), { stage: pipelineResult.error.stage, cause: pipelineResult.error });
     }
-    const svg = pipelineResult.value;
+    const { svg, frameMessage } = pipelineResult.value;
+    if (frameMessage !== undefined) { ctx.logger.warn(frameMessage); }
 
     const outPath = resolve(ctx.projectRoot, params.out ?? deriveOutPath(params.diagram));
     await writeFile(outPath, svg, 'utf8');

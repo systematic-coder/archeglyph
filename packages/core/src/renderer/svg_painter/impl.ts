@@ -287,6 +287,21 @@ function viewBoxExtents(diagram: LaidOutDiagram): ViewBoxExtents {
   };
 }
 
+// Width and height of the content bounds, or undefined without content.
+export function contentSize(diagram: LaidOutDiagram): Vec2 | undefined {
+  const bounds: ContentBounds | undefined = contentBounds(diagram);
+  return bounds === undefined ? undefined : { x: bounds.maxX - bounds.minX, y: bounds.maxY - bounds.minY };
+}
+
+// The warning for a frame the content overflows, or undefined when it fits.
+export function frameOverflowMessage(diagram: LaidOutDiagram): string | undefined {
+  const frame: Vec2 | undefined = validFrame(diagram);
+  const size: Vec2 | undefined = contentSize(diagram);
+  if (frame === undefined || size === undefined || !frameOverflow(diagram)) { return undefined; }
+  const inset: number = diagram.canvas?.frameInset ?? 0;
+  return `content ${r(size.x)}x${r(size.y)} exceeds the frame ${r(frame.x)}x${r(frame.y)} minus inset ${r(inset)}; the output is clipped`;
+}
+
 // True when the content does not fit the frame's safe area (frame less the
 // inset on every side). False without a valid frame or without content.
 export function frameOverflow(diagram: LaidOutDiagram): boolean {

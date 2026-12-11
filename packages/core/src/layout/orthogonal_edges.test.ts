@@ -95,6 +95,14 @@ describe('ORTHOGONAL edges in the pinned layout', () => {
     expect(seen).toEqual([rect(600, 200)]);
   });
 
+  test('children and grandchildren of a TARGET endpoint group are not obstacles', () => {
+    const g = group('g', 600, 0, 400, 400);
+    const h = group('h', 620, 20, 300, 300, 'g');
+    const seen = obstaclesSeen(
+      [node('c', 630, 30, 'h'), node('k', 750, 150, 'g'), node('b', 0, 0), node('x', 0, 200)], [g, h], 'b', 'g');
+    expect(seen).toEqual([rect(0, 200)]);
+  });
+
   test('ancestor chain two levels deep is not an obstacle', () => {
     const gg = group('gg', 0, 0, 800, 600);
     const g = group('g', 10, 10, 500, 400, 'gg');

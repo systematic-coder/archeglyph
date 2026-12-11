@@ -4,6 +4,16 @@ import { boundsCentre, type Bounds } from '../geometry/bounds';
 import type { Vec2 } from '../geometry/vec2';
 import * as edgeRouter from './edge_router';
 
+// Orthogonal routing that detours around other boxes.
+//
+// Notes and known limits:
+// - With no obstacles the result is exactly edgeRouter.routeOrthogonal (the
+//   spec), so a route may be drawn differently once an obstacle appears.
+// - Detour candidates run around the bounding box of ALL obstacles, not the
+//   individual boxes, so a detour can be longer than strictly necessary.
+// - Non-finite input, self-loops, coincident or nested boxes fall back to
+//   edgeRouter.routeOrthogonal.
+
 export const ROUTE_CLEARANCE = 12;
 
 export type Side = 'top' | 'right' | 'bottom' | 'left';
@@ -18,11 +28,29 @@ export function sideOfAttach(hint: Vec2 | undefined): Side | undefined {
   return undefined;
 }
 
-function faceOf(bounds: Bounds, p: Vec2): Side {
-  if (p.x === bounds.minX) return 'left';
-  if (p.x === bounds.maxX) return 'right';
-  if (p.y === bounds.minY) return 'top';
-  return 'bottom';
+// The face of `bounds` nearest to `p`. Attach points are often an ulp off the
+// face, so exact comparison is unreliable. Ties (including a centre point or a
+// zero-size box) go to the tied face that points most toward `toward`; any
+// remaining tie follows the fixed order top, right, bottom, left.
+function faceOf(bounds: Bounds, p: Vec2, toward: Vec2): Side {
+  const faces: Array<[Side, number, Vec2]> = [
+    ['top', Math.abs(p.y - bounds.minY), { x: 0, y: -1 }],
+    ['right', Math.abs(p.x - bounds.maxX), { x: 1, y: 0 }],
+    ['bottom', Math.abs(p.y - bounds.maxY), { x: 0, y: 1 }],
+    ['left', Math.abs(p.x - bounds.minX), { x: -1, y: 0 }],
+  ];
+  const least = Math.min(...faces.map(f => f[1]));
+  let best: Side = 'top';
+  let bestDot = -Infinity;
+  for (const [side, distance, dir] of faces) {
+    if (distance !== least) continue;
+    const dot = dir.x * (toward.x - p.x) + dir.y * (toward.y - p.y);
+    if (dot > bestDot) {
+      best = side;
+      bestDot = dot;
+    }
+  }
+  return best;
 }
 
 function stubOf(p: Vec2, side: Side, clearance: number): Vec2 {
@@ -32,6 +60,22 @@ function stubOf(p: Vec2, side: Side, clearance: number): Vec2 {
     case 'top': return { x: p.x, y: p.y - clearance };
     case 'bottom': return { x: p.x, y: p.y + clearance };
   }
+}
+
+function finiteBounds(b: Bounds): boolean {
+  return Number.isFinite(b.minX) && Number.isFinite(b.minY) && Number.isFinite(b.maxX) && Number.isFinite(b.maxY);
+}
+
+function finiteVec(v: Vec2 | undefined): boolean {
+  return v === undefined || (Number.isFinite(v.x) && Number.isFinite(v.y));
+}
+
+function sameBounds(a: Bounds, b: Bounds): boolean {
+  return a.minX === b.minX && a.minY === b.minY && a.maxX === b.maxX && a.maxY === b.maxY;
+}
+
+function contains(outer: Bounds, inner: Bounds): boolean {
+  return outer.minX <= inner.minX && outer.minY <= inner.minY && outer.maxX >= inner.maxX && outer.maxY >= inner.maxY;
 }
 
 // Strict overlap: boxes that merely touch do not collide.
@@ -78,13 +122,35 @@ export function routeOrthogonalAvoiding(
   targetAttach?: Vec2,
   clearance: number = ROUTE_CLEARANCE,
 ): Vec2[] {
-  if (obstacles.length === 0) {
-    return edgeRouter.routeOrthogonal(source, target, sourceAttach, targetAttach);
+  const fallback = (): Vec2[] => edgeRouter.routeOrthogonal(source, target, sourceAttach, targetAttach);
+  if (obstacles.length === 0) return fallback();
+  if (!finiteBounds(source) || !finiteBounds(target) || !obstacles.every(finiteBounds)
+    || !finiteVec(sourceAttach) || !finiteVec(targetAttach) || !Number.isFinite(clearance)) return fallback();
+  // Self-loops, coincident boxes and nesting have no meaningful detour.
+  if (sameBounds(source, target) || contains(source, target) || contains(target, source)) return fallback();
+  const sourceCentre = boundsCentre(source);
+  const targetCentre = boundsCentre(target);
+  const start = edgeRouter.resolveAttachPoint(source, targetCentre, sourceAttach);
+  const end = edgeRouter.resolveAttachPoint(target, sourceCentre, targetAttach);
+  if (start.x === end.x && start.y === end.y) return fallback();
+  const sourceSide = sideOfAttach(sourceAttach) ?? faceOf(source, start, targetCentre);
+  const targetSide = sideOfAttach(targetAttach) ?? faceOf(target, end, sourceCentre);
+  // Stubs that face each other across a gap narrower than two clearances
+  // would overshoot and backtrack; each takes half the gap instead.
+  let sourceStub = clearance;
+  let targetStub = clearance;
+  const facingGap =
+    sourceSide === 'right' && targetSide === 'left' ? end.x - start.x
+      : sourceSide === 'left' && targetSide === 'right' ? start.x - end.x
+        : sourceSide === 'bottom' && targetSide === 'top' ? end.y - start.y
+          : sourceSide === 'top' && targetSide === 'bottom' ? start.y - end.y
+            : undefined;
+  if (facingGap !== undefined && facingGap >= 0 && facingGap < 2 * clearance) {
+    sourceStub = facingGap / 2;
+    targetStub = facingGap / 2;
   }
-  const start = edgeRouter.resolveAttachPoint(source, boundsCentre(target), sourceAttach);
-  const end = edgeRouter.resolveAttachPoint(target, boundsCentre(source), targetAttach);
-  const s2 = stubOf(start, sideOfAttach(sourceAttach) ?? faceOf(source, start), clearance);
-  const e2 = stubOf(end, sideOfAttach(targetAttach) ?? faceOf(target, end), clearance);
+  const s2 = stubOf(start, sourceSide, sourceStub);
+  const e2 = stubOf(end, targetSide, targetStub);
 
   let minX = Math.min(source.minX, target.minX);
   let minY = Math.min(source.minY, target.minY);

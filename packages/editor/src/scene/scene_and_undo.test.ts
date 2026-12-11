@@ -856,6 +856,18 @@ describe('previewEdges obstacle list (exact, via router spy)', () => {
     expect(seen).toEqual([rect(600, 200, 100, 50)]);
   });
 
+  test('children and grandchildren of a TARGET endpoint group are not obstacles', () => {
+    const g = group('g', vec2(600, 0), vec2(400, 400));
+    const h = group('h', vec2(620, 20), vec2(300, 300), 'g');
+    const seen = obstaclesSeen(diagram({
+      groups: [g, h],
+      nodes: [node('c', vec2(630, 30), vec2(100, 50), 'h'), node('k', vec2(750, 150), vec2(100, 50), 'g'),
+        node('b', vec2(0, 0), vec2(100, 50)), node('x', vec2(0, 200), vec2(100, 50))],
+      edges: [orthoEdge('b', 'g')],
+    }), 'b');
+    expect(seen).toEqual([rect(0, 200, 100, 50)]);
+  });
+
   test('two-level ancestor chain of the source and of the target are not obstacles', () => {
     const gg = group('gg', vec2(0, 0), vec2(800, 600));
     const g = group('g', vec2(10, 10), vec2(300, 400), 'gg');

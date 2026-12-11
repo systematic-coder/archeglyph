@@ -123,4 +123,108 @@ describe('routeOrthogonalAvoiding', () => {
     const b = routeOrthogonalAvoiding(source, target, [between]);
     expect(a).toEqual(b);
   });
+
+  // Strictly inside, judged on segment midpoints.
+  const midpointInside = (route: Vec2[], b: Bounds): boolean => route.some((p, i) => {
+    if (i === 0) return false;
+    const x = (p.x + route[i - 1]!.x) / 2;
+    const y = (p.y + route[i - 1]!.y) / 2;
+    return x > b.minX && x < b.maxX && y > b.minY && y < b.maxY;
+  });
+
+  test('regression: attach point an ulp off its face does not run the stub into the box', () => {
+    const s = box(720, 880, 844.09, 943.6);
+    const tx = -250.79999999999995;
+    const t = box(tx, 383.4, tx + 100.7, 383.4 + 60.3);
+    const route = routeOrthogonalAvoiding(s, t, [box(2000, 2000, 2050, 2050)]);
+    expect(midpointInside(route, s)).toBe(false);
+    expect(midpointInside(route, t)).toBe(false);
+  });
+
+  test('property: fractional disjoint boxes (seeded) never route through their own boxes', () => {
+    let seed = 12345;
+    const rnd = (): number => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    let checked = 0;
+    for (let n = 0; n < 3000; n++) {
+      const mk = (): Bounds => {
+        const x = rnd() * 1000 - 500;
+        const y = rnd() * 1000 - 500;
+        return box(x, y, x + 5 + rnd() * 200, y + 5 + rnd() * 120);
+      };
+      const a = mk();
+      const b = mk();
+      const gapX = Math.max(b.minX - a.maxX, a.minX - b.maxX);
+      const gapY = Math.max(b.minY - a.maxY, a.minY - b.maxY);
+      if (Math.max(gapX, gapY) < 2 * ROUTE_CLEARANCE) continue;
+      const route = routeOrthogonalAvoiding(a, b, [mk()]);
+      checked++;
+      expect(midpointInside(route, a)).toBe(false);
+      expect(midpointInside(route, b)).toBe(false);
+    }
+    expect(checked).toBeGreaterThan(500);
+  });
+
+  test.each([10, 5, 0])('facing boxes %ip apart with a far obstacle: no reversal, no point inside either box', (gap) => {
+    const s = box(0, 0, 100, 50);
+    const t = box(100 + gap, 20, 200 + gap, 70);
+    const route = routeOrthogonalAvoiding(s, t, [box(1000, 1000, 1050, 1050)]);
+    expect(midpointInside(route, s)).toBe(false);
+    expect(midpointInside(route, t)).toBe(false);
+    for (const p of route) {
+      expect(p.x > s.minX && p.x < s.maxX && p.y > s.minY && p.y < s.maxY).toBe(false);
+      expect(p.x > t.minX && p.x < t.maxX && p.y > t.minY && p.y < t.maxY).toBe(false);
+    }
+    for (let i = 2; i < route.length; i++) {
+      const dx1 = route[i - 1]!.x - route[i - 2]!.x;
+      const dx2 = route[i]!.x - route[i - 1]!.x;
+      const dy1 = route[i - 1]!.y - route[i - 2]!.y;
+      const dy2 = route[i]!.y - route[i - 1]!.y;
+      expect(dx1 * dx2 < 0 || dy1 * dy2 < 0).toBe(false);
+    }
+  });
+
+  test('same box on both sides falls back to the plain router (no spike), obstacles present', () => {
+    const b = box(0, 0, 100, 50);
+    const spy = spyOn(edgeRouter, 'routeOrthogonal');
+    try {
+      const route = routeOrthogonalAvoiding(b, b, [box(300, 300, 350, 350)]);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(route).toEqual(spy.mock.results[0]!.value);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('target inside source falls back to the plain router', () => {
+    const spy = spyOn(edgeRouter, 'routeOrthogonal');
+    try {
+      routeOrthogonalAvoiding(box(0, 0, 200, 200), box(50, 50, 80, 80), [box(500, 500, 550, 550)]);
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('non-finite input falls back to the plain router and never returns NaN points', () => {
+    const spy = spyOn(edgeRouter, 'routeOrthogonal');
+    try {
+      const route = routeOrthogonalAvoiding(box(0, 0, 100, 50), box(400, 0, 500, 50), [box(NaN, 0, 10, 10)]);
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(route).toEqual(spy.mock.results[0]!.value);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  test('zero-size boxes: stubs leave toward the other box', () => {
+    const s = box(0, 0, 0, 0);
+    const t = box(300, 0, 300, 0);
+    const route = routeOrthogonalAvoiding(s, t, [box(100, 100, 150, 150)]);
+    expect(route[0]).toEqual({ x: 0, y: 0 });
+    expect(route[1]!.x).toBeGreaterThan(0);
+    expect(route[route.length - 2]!.x).toBeLessThan(300);
+  });
 });

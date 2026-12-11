@@ -4,9 +4,10 @@ import { create } from '@bufbuild/protobuf';
 import { Vec2 } from '@archeglyph/proto/gen/style_pb';
 import { EdgeRouting, Vec2Schema } from '@archeglyph/proto/gen/style_pb';
 import { EdgeSection } from '../edge_section';
-import { routeOrthogonal, routeStraight } from '../edge_router';
+import { routeStraight } from '../edge_router';
 import { LaidOutAnnotation } from '../laid_out_annotation';
 import { LaidOutGroup } from '../laid_out_group';
+import { routeOrthogonalAvoiding } from '../route_avoiding';
 import { LayoutAdapter } from '../layout_adapter';
 import { LaidOutDiagram } from '../laid_out_diagram';
 import { LaidOutEdge } from '../laid_out_edge';
@@ -244,12 +245,40 @@ export class LayoutEngineImpl implements LayoutEngine {
       const group = groups[id];
       return group === undefined ? boundsFromRect(create(Vec2Schema, { x: 0, y: 0 }), create(Vec2Schema, { x: 0, y: 0 })) : boundsFromRect(group.position, group.size);
     };
+    // Every box except the edge's endpoints, their ancestor groups and their
+    // descendants; sorted by id so the route is deterministic.
+    const obstaclesFor = (
+      edge: { source: string; target: string },
+      nodeMap: Record<string, LaidOutNode>,
+      groupMap: Record<string, LaidOutGroup>,
+    ): Bounds[] => {
+      const parentOf = (id: string): string | undefined => (nodeMap[id] ?? groupMap[id])?.parentGroup;
+      const excluded = new Set<string>([edge.source, edge.target]);
+      for (const end of [edge.source, edge.target]) {
+        for (let up = parentOf(end); up !== undefined && !excluded.has(up); up = parentOf(up)) excluded.add(up);
+      }
+      const isDescendant = (id: string): boolean => {
+        const seen = new Set<string>();
+        for (let up = parentOf(id); up !== undefined && !seen.has(up); up = parentOf(up)) {
+          if (up === edge.source || up === edge.target) return true;
+          seen.add(up);
+        }
+        return false;
+      };
+      const boxes: { id: string; bounds: Bounds }[] = [];
+      for (const n of Object.values(nodeMap)) boxes.push({ id: n.id, bounds: boundsFromRect(n.position, n.size) });
+      for (const g of Object.values(groupMap)) boxes.push({ id: g.id, bounds: boundsFromRect(g.position, g.size) });
+      return boxes
+        .filter(box => !excluded.has(box.id) && !isDescendant(box.id))
+        .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+        .map(box => box.bounds);
+    };
     const edges: Record<string, LaidOutEdge> = Object.fromEntries(Object.values(diagram.edges).map(edge => {
       const layout = edge.layout;
       const waypoints = layout?.routing === EdgeRouting.ROUTING_MANUAL && layout.waypoints.length > 0
         ? layout.waypoints
         : layout?.routing === EdgeRouting.ROUTING_ORTHOGONAL
-          ? routeOrthogonal(endpointBounds(edge.source), endpointBounds(edge.target), layout?.sourceAttach, layout?.targetAttach)
+          ? routeOrthogonalAvoiding(endpointBounds(edge.source), endpointBounds(edge.target), obstaclesFor(edge, nodes, groups), layout?.sourceAttach, layout?.targetAttach)
           : routeStraight(endpointBounds(edge.source), endpointBounds(edge.target), layout?.sourceAttach, layout?.targetAttach);
       return [edge.id, init(new LaidOutEdge(), {
         id: edge.id, source: edge.source, target: edge.target,

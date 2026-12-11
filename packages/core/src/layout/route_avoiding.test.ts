@@ -192,7 +192,7 @@ describe('routeOrthogonalAvoiding', () => {
     try {
       const route = routeOrthogonalAvoiding(b, b, [box(300, 300, 350, 350)]);
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(route).toEqual(spy.mock.results[0]!.value);
+      expect(route).toEqual(spy.mock.results[0]!.value as Vec2[]);
     } finally {
       spy.mockRestore();
     }
@@ -213,7 +213,7 @@ describe('routeOrthogonalAvoiding', () => {
     try {
       const route = routeOrthogonalAvoiding(box(0, 0, 100, 50), box(400, 0, 500, 50), [box(NaN, 0, 10, 10)]);
       expect(spy).toHaveBeenCalledTimes(1);
-      expect(route).toEqual(spy.mock.results[0]!.value);
+      expect(route).toEqual(spy.mock.results[0]!.value as Vec2[]);
     } finally {
       spy.mockRestore();
     }

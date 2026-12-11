@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../default_size';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from '../default_size';
 
 import type { ELK } from 'elkjs';
 import { create } from '@bufbuild/protobuf';
@@ -15,6 +15,7 @@ import { LayoutError } from '../layout_error';
 import { ResolvedDiagram } from '../../resolver/resolved_diagram';
 import { Err, Ok, Result } from '@archeglyph/proto/util/result';
 import { measureLabel } from '../../text/font_metrics';
+import { fitLabel } from '../../text/label_fit';
 import { seedNewcomers } from '../seed_newcomers';
 import { init } from '@archeglyph/proto/util/init';
 
@@ -83,18 +84,13 @@ function boxSize(
   layout: { size?: Vec2 } | undefined,
   label: ReadonlyArray<{ source: string }>,
   typography: { font?: string; size?: number } | undefined,
+  padding: number = 0,
 ): { width: number; height: number } {
   if (layout?.size !== undefined) {
     return { width: layout.size.x, height: layout.size.y };
   }
-  let width: number = DEFAULT_WIDTH;
-  let height: number = DEFAULT_HEIGHT;
-  for (const content of label) {
-    const measured = measureLabel(content.source, typography?.font ?? '', typography?.size ?? 16);
-    width = Math.max(width, measured.x);
-    height = Math.max(height, measured.y);
-  }
-  return { width, height };
+  const fit = fitLabel(label, typography, 16, padding);
+  return { width: Math.max(DEFAULT_WIDTH, fit.x), height: Math.max(DEFAULT_HEIGHT, fit.y) };
 }
 
 export class ElkAdapterImpl implements LayoutAdapter {
@@ -162,7 +158,7 @@ export class ElkAdapterImpl implements LayoutAdapter {
         const position = node.layout?.position;
         const elkNode: ElkNode = {
           id: node.id,
-          ...boxSize(node.layout, node.label, node.typography),
+          ...boxSize(node.layout, node.label, node.typography, LABEL_PADDING),
           ...(position !== undefined
             ? {
                 x: position.x,

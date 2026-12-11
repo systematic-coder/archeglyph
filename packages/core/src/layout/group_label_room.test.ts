@@ -11,7 +11,7 @@ import { ResolvedNode } from '../resolver/resolved_node';
 import { LayoutEngineImpl } from './layout_engine/impl';
 import { ElkAdapterImpl } from './layout_adapter/impl';
 import { LayoutRequest } from './layout_request';
-import { measureLabel } from '../text/font_metrics';
+import { fitLabel } from '../text/label_fit';
 
 const FONT_SIZE = 13;
 const LONG = 'One VPS, Docker Compose';
@@ -41,6 +41,25 @@ describe('a group is wide enough for its own label', () => {
     const result = await engine.layout(init(new LayoutRequest(), { diagram: pinned() }));
     if (result.kind !== 'ok') { throw new Error('layout failed'); }
 
-    expect(result.value.groups['g'].size.x).toBeGreaterThanOrEqual(measureLabel(LONG, '', FONT_SIZE).x);
+    expect(result.value.groups['g'].size.x).toBe(fitLabel(label(LONG), typography(), 13, FONT_SIZE).x);
+  });
+
+  test('labelRoom and the adapter agree on group padding for font size 20', async () => {
+    const big = () => create(TypographySchema, { size: 20 });
+    const group = init(new ResolvedGroup(), {
+      id: 'g', shape: {} as never, typography: big(), label: label(LONG),
+      isSuperNode: false, hiddenDescendantCount: 0,
+      layout: create(BoxLayoutSchema, { position: vec(0, 0) }),
+    });
+    const diagram = init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, nodes: {}, groups: { g: group }, edges: {}, annotations: {},
+    });
+    const engine = new LayoutEngineImpl(new ElkAdapterImpl({} as never));
+    const result = await engine.layout(init(new LayoutRequest(), { diagram }));
+    if (result.kind !== 'ok') { throw new Error('layout failed'); }
+
+    const measured = fitLabel(label(LONG), big(), 13, 0);
+    expect(result.value.groups['g'].size.x).toBe(measured.x + 2 * 20);
+    expect(result.value.groups['g'].size.y).toBe(measured.y + 2 * 20);
   });
 });

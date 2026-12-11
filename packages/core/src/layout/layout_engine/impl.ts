@@ -17,7 +17,8 @@ import { ResolvedDiagram } from '../../resolver/resolved_diagram';
 import { ResolvedGroup } from '../../resolver/resolved_group';
 import { ResolvedNode } from '../../resolver/resolved_node';
 import { measureLabel } from '../../text/font_metrics';
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from '../default_size';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from '../default_size';
+import { fitLabel } from '../../text/label_fit';
 import { boundsFromRect, type Bounds } from '../../geometry/bounds';
 import { Ok, Result } from '@archeglyph/proto/util/result';
 import { init } from '@archeglyph/proto/util/init';
@@ -74,15 +75,7 @@ function labelRoom(
   label: ReadonlyArray<{ source: string }>,
   typography: { font?: string; size?: number } | undefined,
 ): { x: number; y: number } {
-  const fontSize: number = typography?.size ?? 13;
-  let width: number = 0;
-  let height: number = 0;
-  for (const content of label) {
-    const measured = measureLabel(content.source, typography?.font ?? '', fontSize);
-    width = Math.max(width, measured.x + 2 * 12);
-    height = Math.max(height, measured.y + 2 * 12);
-  }
-  return { x: width, y: height };
+  return fitLabel(label, typography, 13, typography?.size ?? 13);
 }
 
 export class LayoutEngineImpl implements LayoutEngine {
@@ -171,7 +164,7 @@ export class LayoutEngineImpl implements LayoutEngine {
     // bounding box is not a node, and the ELK branch never produces one.
     const nodeSize = (node: ResolvedNode): { x: number; y: number } => {
       if (node.layout?.size !== undefined) { return node.layout.size; }
-      const label = sizeForLabel(node.label, node.typography);
+      const label = fitLabel(node.label, node.typography, 16, LABEL_PADDING);
       return { x: Math.max(DEFAULT_WIDTH, label.x), y: Math.max(DEFAULT_HEIGHT, label.y) };
     };
 

@@ -12,7 +12,10 @@ import { ElkAdapterImpl } from './layout_adapter/impl';
 import { LayoutEngineImpl } from './layout_engine/impl';
 import { LayoutRequest } from './layout_request';
 import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './default_size';
-import { measureLabel } from '../text/font_metrics';
+import { fitLabel } from '../text/label_fit';
+import { LABEL_PADDING } from './default_size';
+import { ResolvedEdge } from '../resolver/resolved_edge';
+import { seedNewcomers } from './seed_newcomers';
 
 const FONT_SIZE = 16;
 const LONG = 'importer-archegraph';
@@ -43,7 +46,7 @@ describe('an unpinned box is sized to hold its own label', () => {
       id: 'd', canvas: {} as never, nodes: { long: node }, edges: {}, groups: {}, annotations: {},
     }));
 
-    expect(find(graph, 'long').width).toBeGreaterThanOrEqual(measureLabel(LONG, '', FONT_SIZE).x);
+    expect(find(graph, 'long').width).toBe(Math.max(DEFAULT_WIDTH, fitLabel(label(LONG), typography(), 16, LABEL_PADDING).x));
   });
 
   test('a short label leaves the default alone, rather than shrinking to the text', async () => {
@@ -55,7 +58,7 @@ describe('an unpinned box is sized to hold its own label', () => {
     }));
 
     expect(find(graph, 'short').width).toBe(DEFAULT_WIDTH);
-    expect(find(graph, 'short').height).toBe(DEFAULT_HEIGHT);
+    expect(find(graph, 'short').height).toBe(Math.max(DEFAULT_HEIGHT, fitLabel(label('a'), typography(), 16, LABEL_PADDING).y));
   });
 
   test('an explicit size still wins over the measurement', async () => {
@@ -100,6 +103,70 @@ describe('an unpinned box is sized to hold its own label', () => {
       id: 'd', canvas: {} as never, nodes: {}, edges: {}, groups: { g: group }, annotations: {},
     }));
 
-    expect(find(graph, 'g').width).toBeGreaterThanOrEqual(measureLabel(LONG, '', FONT_SIZE).x);
+    expect(find(graph, 'g').width).toBe(Math.max(DEFAULT_WIDTH, fitLabel(label(LONG), typography(), 16, 0).x));
+  });
+});
+
+describe('one padded label rule', () => {
+  const SIXTY = 'x'.repeat(60);
+
+  test('a node with a 60-character label and no size is at least fitLabel wide', async () => {
+    const node = init(new ResolvedNode(), { id: 'n', shape: {} as never, typography: typography(), label: label(SIXTY) });
+    const graph = await elkGraph(init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, nodes: { n: node }, edges: {}, groups: {}, annotations: {},
+    }));
+    const fit = fitLabel(label(SIXTY), typography(), 16, LABEL_PADDING);
+
+    expect(find(graph, 'n').width).toBeGreaterThanOrEqual(fit.x);
+    expect(find(graph, 'n').width).toBeGreaterThan(DEFAULT_WIDTH);
+  });
+
+  test('a node with layout.size 50x20 and a long label stays 50x20', async () => {
+    const node = init(new ResolvedNode(), {
+      id: 'n', shape: {} as never, typography: typography(), label: label(SIXTY),
+      layout: create(ElementLayoutSchema, { size: create(Vec2Schema, { x: 50, y: 20 }) }),
+    });
+    const graph = await elkGraph(init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, nodes: { n: node }, edges: {}, groups: {}, annotations: {},
+    }));
+
+    expect(find(graph, 'n').width).toBe(50);
+    expect(find(graph, 'n').height).toBe(20);
+  });
+
+  test('seedNewcomers gives a node the same size as the adapter does', async () => {
+    const make = (id: string, at?: number) => init(new ResolvedNode(), {
+      id, shape: {} as never, typography: typography(), label: label(SIXTY),
+      ...(at === undefined ? {} : { layout: create(ElementLayoutSchema, { position: create(Vec2Schema, { x: at, y: at }) }) }),
+    });
+    const diagram = init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, annotations: {}, groups: {},
+      nodes: { hub: make('hub', 0), n: make('n') },
+      edges: { e: init(new ResolvedEdge(), { id: 'e', source: 'hub', target: 'n', label: [], connection: {} as never, typography: {} as never }) },
+    });
+    let captured: { children: { id: string; width: number }[] } | undefined;
+    const spy = { layout: async (graph: unknown): Promise<unknown> => { captured = graph as never; return graph; } };
+    await seedNewcomers(diagram, new Map([['hub', create(Vec2Schema, { x: 0, y: 0 })]]), spy as never);
+    const adapter = find(await elkGraph(diagram), 'n').width;
+    const seeded = captured?.children.find((child) => child.id === 'n');
+
+    expect(seeded?.width).toBe(adapter);
+  });
+
+  test('a group is not padded twice', async () => {
+    const group = init(new ResolvedGroup(), {
+      id: 'g', shape: {} as never, typography: typography(), label: label(LONG),
+      isSuperNode: false, hiddenDescendantCount: 0,
+    });
+    const diagram = init(new ResolvedDiagram(), {
+      id: 'd', canvas: {} as never, nodes: {}, edges: {}, groups: { g: group }, annotations: {},
+    });
+    let captured: { children: { id: string; layoutOptions: Record<string, string> }[] } | undefined;
+    const mockElk = { layout: async (graph: unknown): Promise<unknown> => { captured = graph as never; return graph; } };
+    await new ElkAdapterImpl(mockElk as never).runLayout(diagram);
+    const measured = fitLabel(label(LONG), typography(), 16, 0).x;
+    const minimum = captured?.children[0].layoutOptions['org.eclipse.elk.nodeSize.minimum'];
+
+    expect(minimum).toBe(`(${measured + 2 * FONT_SIZE},${DEFAULT_HEIGHT})`);
   });
 });

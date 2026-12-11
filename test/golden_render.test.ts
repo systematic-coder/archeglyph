@@ -42,6 +42,8 @@ const CASES: ReadonlyArray<Case> = [
   { name: 'pipeline-light', diagram: 'examples/pipeline.diag.json', style: 'examples/pipeline.style.json', theme: 'light' },
   { name: 'pipeline-dark', diagram: 'examples/pipeline.diag.json', style: 'examples/pipeline.style.json', theme: 'dark' },
   { name: 'pipeline-blueprint', diagram: 'examples/pipeline.diag.json', style: 'examples/pipeline.style.json', theme: 'blueprint' },
+  { name: 'pipeline-frame-light', diagram: 'examples/pipeline.diag.json', style: 'examples/frame.style.json', theme: 'light' },
+  { name: 'routing-light', diagram: 'examples/routing.diag.json', style: 'examples/routing.style.json', theme: 'light' },
   { name: 'stack-selfhosted-blueprint', diagram: 'examples/stack-selfhosted.diag.json', style: 'examples/stack-selfhosted.style.json', theme: 'blueprint' },
   { name: 'diff-light', diagram: 'examples/stack-selfhosted.diag.json', style: 'examples/stack-selfhosted.style.json', theme: 'light', diff: true },
   { name: 'diff-dark', diagram: 'examples/stack-selfhosted.diag.json', style: 'examples/stack-selfhosted.style.json', theme: 'dark', diff: true },

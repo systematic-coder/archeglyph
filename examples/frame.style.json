@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 2,
+  "edges": {},
+  "elements": {
+    "stylesheet": {
+      "layout": {
+        "position": {
+          "x": 16,
+          "y": 16
+        }
+      }
+    },
+    "diagram": {
+      "layout": {
+        "position": {
+          "x": 16,
+          "y": 200
+        }
+      }
+    },
+    "load": {
+      "layout": {
+        "position": {
+          "x": 16,
+          "y": 48
+        }
+      }
+    },
+    "resolve": {
+      "layout": {
+        "position": {
+          "x": 176,
+          "y": 48
+        }
+      }
+    },
+    "layout": {
+      "layout": {
+        "position": {
+          "x": 336,
+          "y": 48
+        }
+      }
+    },
+    "render": {
+      "layout": {
+        "position": {
+          "x": 496,
+          "y": 48
+        }
+      }
+    },
+    "svg": {
+      "layout": {
+        "position": {
+          "x": 900,
+          "y": 108
+        }
+      }
+    },
+    "core": {
+      "boxLayout": {
+        "position": {
+          "x": 220,
+          "y": 60
+        }
+      }
+    }
+  },
+  "canvas": {
+    "frameSize": {
+      "x": 1920,
+      "y": 1080
+    },
+    "frameInset": 40
+  }
+}

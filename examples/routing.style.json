@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "edges": {
+    "a__c": {
+      "layout": {
+        "routing": "ROUTING_ORTHOGONAL"
+      }
+    },
+    "a__d": {
+      "layout": {
+        "routing": "ROUTING_ORTHOGONAL",
+        "sourceAttach": {
+          "x": 0.5,
+          "y": 1
+        }
+      }
+    }
+  },
+  "elements": {
+    "a": {
+      "layout": {
+        "position": {
+          "x": 16,
+          "y": 40
+        }
+      }
+    },
+    "b": {
+      "layout": {
+        "position": {
+          "x": 216,
+          "y": 40
+        }
+      }
+    },
+    "c": {
+      "layout": {
+        "position": {
+          "x": 416,
+          "y": 40
+        }
+      }
+    },
+    "d": {
+      "layout": {
+        "position": {
+          "x": 416,
+          "y": 200
+        }
+      }
+    }
+  }
+}

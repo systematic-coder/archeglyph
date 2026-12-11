@@ -1,0 +1,60 @@
+{
+  "schemaVersion": 2,
+  "id": "routing",
+  "title": [
+    {
+      "locale": "en",
+      "source": "Routing around a box"
+    }
+  ],
+  "metadata": {
+    "generator": "hand",
+    "canonicalLocale": "en"
+  },
+  "graph": {
+    "edges": {
+      "a__c": {
+        "source": "a",
+        "target": "c"
+      },
+      "a__d": {
+        "source": "a",
+        "target": "d"
+      }
+    },
+    "elements": {
+      "a": {
+        "label": [
+          {
+            "locale": "en",
+            "source": "source"
+          }
+        ]
+      },
+      "b": {
+        "label": [
+          {
+            "locale": "en",
+            "source": "in the way"
+          }
+        ]
+      },
+      "c": {
+        "label": [
+          {
+            "locale": "en",
+            "source": "target"
+          }
+        ]
+      },
+      "d": {
+        "label": [
+          {
+            "locale": "en",
+            "source": "below"
+          }
+        ]
+      }
+    }
+  }
+}

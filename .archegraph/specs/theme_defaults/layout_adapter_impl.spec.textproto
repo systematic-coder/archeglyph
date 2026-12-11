@@ -13,7 +13,7 @@ structs: [
           "Two changes; everything else preserved.\n"
           "1. Read diagram.canvas hints into the root ELK layoutOptions when set: "
           "node_spacing → 'org.eclipse.elk.spacing.nodeNode', edge_spacing → "
-          "'org.eclipse.elk.spacing.edgeNode', margin → 'org.eclipse.elk.padding' "
+          "'org.eclipse.elk.spacing.edgeNode', layout_padding → 'org.eclipse.elk.padding' "
           "(ELK padding string form). Unset hints → leave ELK defaults.\n"
           "2. Set LaidOutDiagram.canvas = diagram.canvas (same object; no copy "
           "needed, nothing downstream mutates it)."

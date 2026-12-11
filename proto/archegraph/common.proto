@@ -22,6 +22,8 @@ enum NodeKind {
   FIELD = 7;
   CONSTANT = 8; // top-level value declarations (Rust `const`/`static`,
   // TS `const X = value`, Python module-level assignment).
+  // Path-derived container (`dir://<path>`), not a source entity.
+  DIRECTORY = 9;
 }
 
 // Standard Categories for Relationships.

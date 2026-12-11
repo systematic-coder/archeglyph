@@ -4,155 +4,10 @@
   "title": [
     {
       "locale": "en",
-      "source": "archeglyph \u2014 package architecture (Dependency)"
+      "source": "archeglyph — package architecture (Dependency)"
     }
   ],
   "graph": {
-    "edges": {
-      "cli__ops": {
-        "source": "cli",
-        "target": "ops",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "13"
-        }
-      },
-      "core__proto": {
-        "source": "core",
-        "target": "proto",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "521"
-        }
-      },
-      "core__themes": {
-        "source": "core",
-        "target": "themes",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "6"
-        }
-      },
-      "editor__core": {
-        "source": "editor",
-        "target": "core",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "531"
-        }
-      },
-      "editor__proto": {
-        "source": "editor",
-        "target": "proto",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "692"
-        }
-      },
-      "editor__themes": {
-        "source": "editor",
-        "target": "themes",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "7"
-        }
-      },
-      "importer-archegraph__proto": {
-        "source": "importer-archegraph",
-        "target": "proto",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "10"
-        }
-      },
-      "ops__core": {
-        "source": "ops",
-        "target": "core",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "28"
-        }
-      },
-      "ops__proto": {
-        "source": "ops",
-        "target": "proto",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "60"
-        }
-      },
-      "ops__themes": {
-        "source": "ops",
-        "target": "themes",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "1"
-        }
-      },
-      "themes__proto": {
-        "source": "themes",
-        "target": "proto",
-        "label": [
-          {
-            "locale": "en"
-          }
-        ],
-        "tags": {
-          "kind": "Dependency",
-          "archeglyph.references": "62"
-        }
-      }
-    },
     "elements": {
       "cli": {
         "label": [
@@ -162,9 +17,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "17",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "15",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "core": {
         "label": [
@@ -174,9 +31,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "1075",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "1569",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "editor": {
         "label": [
@@ -186,9 +45,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "2475",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "2490",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "importer-archegraph": {
         "label": [
@@ -198,9 +59,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "8",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "26",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "ops": {
         "label": [
@@ -210,9 +73,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "268",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "358",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "proto": {
         "label": [
@@ -222,9 +87,11 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "424",
-          "archegraph.kind": "Package"
-        }
+          "archeglyph.symbols": "663",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
       },
       "themes": {
         "label": [
@@ -234,8 +101,111 @@
           }
         ],
         "tags": {
-          "archeglyph.symbols": "42",
-          "archegraph.kind": "Package"
+          "archeglyph.symbols": "34",
+          "kind": "node_kind_unspecified",
+          "archegraph.kind_label": "Package"
+        },
+        "role": "ELEMENT_ROLE_ENTITY"
+      }
+    },
+    "edges": {
+      "cli__ops": {
+        "source": "cli",
+        "target": "ops",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "16"
+        }
+      },
+      "core__proto": {
+        "source": "core",
+        "target": "proto",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "1642"
+        }
+      },
+      "core__themes": {
+        "source": "core",
+        "target": "themes",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "10"
+        }
+      },
+      "editor__core": {
+        "source": "editor",
+        "target": "core",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "1117"
+        }
+      },
+      "editor__proto": {
+        "source": "editor",
+        "target": "proto",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "1424"
+        }
+      },
+      "editor__themes": {
+        "source": "editor",
+        "target": "themes",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "7"
+        }
+      },
+      "importer-archegraph__proto": {
+        "source": "importer-archegraph",
+        "target": "proto",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "63"
+        }
+      },
+      "ops__core": {
+        "source": "ops",
+        "target": "core",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "90"
+        }
+      },
+      "ops__proto": {
+        "source": "ops",
+        "target": "proto",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "176"
+        }
+      },
+      "ops__themes": {
+        "source": "ops",
+        "target": "themes",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "1"
+        }
+      },
+      "themes__proto": {
+        "source": "themes",
+        "target": "proto",
+        "tags": {
+          "kind": "Dependency",
+          "archegraph.edge_kind": "dependency",
+          "archeglyph.references": "136"
         }
       }
     }

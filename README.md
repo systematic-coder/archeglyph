@@ -229,8 +229,8 @@ scripts/architecture_diagram.ts`. The `.archegraph/specs/` directory and the
 would rather check that than take it on trust.
 
 The package diagram is the top of the zoom. The same index also holds every
-file, class and function, which is far too much to draw at once: 8,500 elements
-and 39,000 edges. `archeglyph open` chooses a readable piece of it.
+file, class and function, which is far too much to draw at once: 9,400 elements
+and 44,500 edges. `archeglyph open` chooses a readable piece of it.
 
 ![two files of archeglyph's own source, and the calls around them](docs/img/code-view.svg)
 

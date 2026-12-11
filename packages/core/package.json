@@ -6,6 +6,7 @@
   "exports": {
     "./loaders": "./src/loaders/index.ts",
     "./resolver/*": "./src/resolver/*/index.ts",
+    "./layout/route_avoiding": "./src/layout/route_avoiding.ts",
     "./layout/*": "./src/layout/*/index.ts",
     "./geometry/*": "./src/geometry/*/index.ts",
     "./text/*": "./src/text/*/index.ts",

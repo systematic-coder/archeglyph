@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { EdgeRouting } from '@archeglyph/proto/gen/style_pb';
-import { routeOrthogonal, routeStraight } from '@archeglyph/core/layout/edge_router';
+import { routeStraight } from '@archeglyph/core/layout/edge_router';
+import { routeOrthogonalAvoiding } from '@archeglyph/core/layout/route_avoiding';
 import type { Bounds } from '@archeglyph/core/geometry/bounds';
 import type { Vec2 } from '@archeglyph/core/geometry/vec2';
 import type { LaidOutEdge } from '@archeglyph/core/layout/laid_out_edge';
@@ -36,6 +37,7 @@ export function routeEdgeBetween(
   edge: LaidOutEdge,
   sourceBounds: Bounds,
   targetBounds: Bounds,
+  obstacles: ReadonlyArray<Bounds> = [],
 ): Array<Vec2> {
   const layout = edge.layout;
   if (layout?.routing === EdgeRouting.ROUTING_MANUAL) {
@@ -45,7 +47,7 @@ export function routeEdgeBetween(
   const sourceAttach = layout?.sourceAttach;
   const targetAttach = layout?.targetAttach;
   if (layout?.routing === EdgeRouting.ROUTING_ORTHOGONAL) {
-    return routeOrthogonal(sourceBounds, targetBounds, sourceAttach, targetAttach);
+    return routeOrthogonalAvoiding(sourceBounds, targetBounds, obstacles, sourceAttach, targetAttach);
   }
   return routeStraight(sourceBounds, targetBounds, sourceAttach, targetAttach);
 }
@@ -174,6 +176,40 @@ function endpointBounds(
   return undefined;
 }
 
+// Mirrors the layout engine's obstaclesFor: every node and group box except the
+// edge's endpoints, their ancestor groups and their descendants, sorted by id.
+// Positions come from `moved` overrides where present.
+function obstaclesFor(
+  geometry: SceneGeometry,
+  edge: { source: string; target: string },
+  moved: Map<string, Bounds>,
+): Array<Bounds> {
+  const parentOf = (id: string): string | undefined =>
+    (geometry.byKey[`node:${id}`] ?? geometry.byKey[`group:${id}`])?.parentGroup;
+  const excluded = new Set<string>([edge.source, edge.target]);
+  for (const end of [edge.source, edge.target]) {
+    for (let up = parentOf(end); up !== undefined && !excluded.has(up); up = parentOf(up)) excluded.add(up);
+  }
+  const isDescendant = (id: string): boolean => {
+    const seen = new Set<string>();
+    for (let up = parentOf(id); up !== undefined && !seen.has(up); up = parentOf(up)) {
+      if (up === edge.source || up === edge.target) return true;
+      seen.add(up);
+    }
+    return false;
+  };
+  const boxes: Array<{ id: string; bounds: Bounds }> = [];
+  for (const element of geometry.index) {
+    if (element.ref.kind !== 'node' && element.ref.kind !== 'group') continue;
+    const id = element.ref.id;
+    if (excluded.has(id) || isDescendant(id)) continue;
+    boxes.push({ id, bounds: moved.get(elementKey(element.ref)) ?? element.bounds });
+  }
+  return boxes
+    .sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0))
+    .map((box) => box.bounds);
+}
+
 function previewEdges(
   geometry: SceneGeometry,
   moved: Map<string, Bounds>,
@@ -188,7 +224,7 @@ function previewEdges(
     const sourceMoved = moved.has(`node:${edge.source}`) || moved.has(`group:${edge.source}`);
     const targetMoved = moved.has(`node:${edge.target}`) || moved.has(`group:${edge.target}`);
     if (sourceMoved || targetMoved) {
-      result.push({ id: edge.id, points: routeEdgeBetween(edge, source, target) });
+      result.push({ id: edge.id, points: routeEdgeBetween(edge, source, target, obstaclesFor(geometry, edge, moved)) });
     }
   }
   return result;

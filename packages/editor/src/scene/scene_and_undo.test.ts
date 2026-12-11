@@ -12,7 +12,7 @@
 // the test is left failing and reported rather than adjusted to match the
 // code, and the implementation is never touched.
 
-import { describe, test, expect } from 'bun:test';
+import { describe, test, expect, spyOn } from 'bun:test';
 import { create } from '@bufbuild/protobuf';
 import {
   ElementStyleChangeSchema,
@@ -51,6 +51,8 @@ import { LaidOutAnnotation } from '@archeglyph/core/layout/laid_out_annotation';
 import { LaidOutEdge } from '@archeglyph/core/layout/laid_out_edge';
 import { EdgeSection } from '@archeglyph/core/layout/edge_section';
 import type { Vec2 } from '@archeglyph/core/geometry/vec2';
+import * as routeAvoidingModule from '@archeglyph/core/layout/route_avoiding';
+import { routeOrthogonalAvoiding } from '@archeglyph/core/layout/route_avoiding';
 
 import { captureSnapshot, pushUndoEntry, restoreFromSnapshot, type UndoEntry } from '../state/undo_log';
 import { applyStyleEditToStylesheet } from '../state/apply_style_edit';
@@ -777,6 +779,107 @@ describe('routeEdgeBetween', () => {
     expect(Number.isFinite(start.x)).toBe(true);
     expect(Number.isFinite(start.y)).toBe(true);
     expect(start).toEqual(end);
+  });
+});
+
+describe('orthogonal obstacle avoidance in the preview', () => {
+  const ortho = (id: string, source: string, target: string): LaidOutEdge =>
+    init(new LaidOutEdge(), {
+      id, source, target, sections: [],
+      layout: create(EdgeLayoutSchema, { routing: EdgeRouting.ROUTING_ORTHOGONAL }),
+    });
+  const pts = (ps: Vec2[]) => ps.map((p) => ({ x: p.x, y: p.y }));
+  const sBox = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+  const tBox = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+  const wall = { minX: 90, minY: -20, maxX: 110, maxY: 30 };
+
+  test('routeEdgeBetween routes ORTHOGONAL around the other bounds it is given', () => {
+    const e = ortho('e1', 's', 't');
+    const result = routeEdgeBetween(e, sBox, tBox, [wall]);
+    expect(pts(result)).toEqual(pts(routeOrthogonalAvoiding(sBox, tBox, [wall])));
+    expect(pts(result)).not.toEqual(pts(routeEdgeBetween(e, sBox, tBox)));
+  });
+
+  test('previewMove: the moved endpoint edge routes around a non-endpoint element', () => {
+    const s = node('s', vec2(0, 0), vec2(10, 10));
+    const t = node('t', vec2(200, 100), vec2(10, 10));
+    const w = node('w', vec2(90, -20), vec2(20, 50));
+    const e = ortho('e1', 's', 't');
+    const geometry = geometryFrom(diagram({ nodes: [s, t, w], edges: [e] }));
+    const preview = previewMove(geometry, { refs: [{ kind: 'node', id: 't' }], delta: vec2(0, -100) });
+    const got = preview.edges.find((x) => x.id === 'e1')!.points;
+    const movedT = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+    expect(pts(got)).toEqual(pts(routeOrthogonalAvoiding(sBox, movedT, [wall])));
+    expect(pts(got)).not.toEqual(pts(routeEdgeBetween(e, sBox, movedT)));
+  });
+
+  test('previewMove: an ancestor group of an endpoint is not an obstacle', () => {
+    const g = group('g', vec2(-50, -50), vec2(400, 200));
+    const s = node('s', vec2(0, 0), vec2(10, 10), 'g');
+    const t = node('t', vec2(200, 100), vec2(10, 10));
+    const e = ortho('e1', 's', 't');
+    const geometry = geometryFrom(diagram({ nodes: [s, t], groups: [g], edges: [e] }));
+    const preview = previewMove(geometry, { refs: [{ kind: 'node', id: 't' }], delta: vec2(0, -100) });
+    const got = preview.edges.find((x) => x.id === 'e1')!.points;
+    const movedT = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+    expect(pts(got)).toEqual(pts(routeEdgeBetween(e, sBox, movedT)));
+  });
+});
+
+describe('previewEdges obstacle list (exact, via router spy)', () => {
+  const orthoEdge = (source: string, target: string): LaidOutEdge =>
+    init(new LaidOutEdge(), {
+      id: 'e1', source, target, sections: [],
+      layout: create(EdgeLayoutSchema, { routing: EdgeRouting.ROUTING_ORTHOGONAL }),
+    });
+  const rect = (x: number, y: number, w: number, h: number) => ({ minX: x, minY: y, maxX: x + w, maxY: y + h });
+  function obstaclesSeen(d: LaidOutDiagram, movedId: string): unknown {
+    const spy = spyOn(routeAvoidingModule, 'routeOrthogonalAvoiding');
+    try {
+      previewMove(geometryFrom(d), { refs: [{ kind: 'node', id: movedId }], delta: vec2(0, 10) });
+      expect(spy.mock.calls.length).toBe(1);
+      return spy.mock.calls[0]![2];
+    } finally {
+      spy.mockRestore();
+    }
+  }
+
+  test('children and grandchildren of an endpoint group are not obstacles', () => {
+    const g = group('g', vec2(0, 0), vec2(400, 400));
+    const h = group('h', vec2(20, 20), vec2(300, 300), 'g');
+    const seen = obstaclesSeen(diagram({
+      groups: [g, h],
+      nodes: [node('c', vec2(10, 10), vec2(100, 50), 'h'), node('k', vec2(150, 150), vec2(100, 50), 'g'),
+        node('b', vec2(600, 0), vec2(100, 50)), node('x', vec2(600, 200), vec2(100, 50))],
+      edges: [orthoEdge('g', 'b')],
+    }), 'b');
+    expect(seen).toEqual([rect(600, 200, 100, 50)]);
+  });
+
+  test('children and grandchildren of a TARGET endpoint group are not obstacles', () => {
+    const g = group('g', vec2(600, 0), vec2(400, 400));
+    const h = group('h', vec2(620, 20), vec2(300, 300), 'g');
+    const seen = obstaclesSeen(diagram({
+      groups: [g, h],
+      nodes: [node('c', vec2(630, 30), vec2(100, 50), 'h'), node('k', vec2(750, 150), vec2(100, 50), 'g'),
+        node('b', vec2(0, 0), vec2(100, 50)), node('x', vec2(0, 200), vec2(100, 50))],
+      edges: [orthoEdge('b', 'g')],
+    }), 'b');
+    expect(seen).toEqual([rect(0, 200, 100, 50)]);
+  });
+
+  test('two-level ancestor chain of the source and of the target are not obstacles', () => {
+    const gg = group('gg', vec2(0, 0), vec2(800, 600));
+    const g = group('g', vec2(10, 10), vec2(300, 400), 'gg');
+    const tt = group('tt', vec2(900, 0), vec2(500, 600));
+    const t = group('t', vec2(910, 10), vec2(300, 400), 'tt');
+    const seen = obstaclesSeen(diagram({
+      groups: [gg, g, tt, t],
+      nodes: [node('a', vec2(20, 20), vec2(50, 50), 'g'), node('b', vec2(920, 20), vec2(50, 50), 't'),
+        node('x', vec2(400, 700), vec2(50, 50))],
+      edges: [orthoEdge('a', 'b')],
+    }), 'b');
+    expect(seen).toEqual([rect(400, 700, 50, 50)]);
   });
 });
 

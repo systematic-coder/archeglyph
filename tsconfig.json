@@ -50,6 +50,9 @@
       "@archeglyph/core/resolver/*": [
         "./packages/core/src/resolver/*/index.ts"
       ],
+      "@archeglyph/core/layout/route_avoiding": [
+        "./packages/core/src/layout/route_avoiding.ts"
+      ],
       "@archeglyph/core/layout/*": [
         "./packages/core/src/layout/*/index.ts"
       ],

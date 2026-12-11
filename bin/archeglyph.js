@@ -17649,6 +17649,10 @@ function validFrame(diagram) {
   const ok = Number.isFinite(size.x) && Number.isFinite(size.y) && size.x > 0 && size.y > 0;
   return ok ? size : undefined;
 }
+function validInset(diagram) {
+  const inset = diagram.canvas?.frameInset;
+  return inset !== undefined && Number.isFinite(inset) && inset > 0 ? inset : 0;
+}
 function viewBoxExtents(diagram) {
   const bounds = contentBounds(diagram);
   const frame = validFrame(diagram);
@@ -17678,7 +17682,7 @@ function frameOverflowMessage(diagram) {
   if (frame === undefined || size === undefined || !frameOverflow(diagram)) {
     return;
   }
-  const inset = diagram.canvas?.frameInset ?? 0;
+  const inset = validInset(diagram);
   return `content ${r(size.x)}x${r(size.y)} exceeds the frame ${r(frame.x)}x${r(frame.y)} minus inset ${r(inset)}; the output is clipped`;
 }
 function frameOverflow(diagram) {
@@ -17687,7 +17691,7 @@ function frameOverflow(diagram) {
   if (frame === undefined || bounds === undefined) {
     return false;
   }
-  const inset = diagram.canvas?.frameInset ?? 0;
+  const inset = validInset(diagram);
   return bounds.maxX - bounds.minX > frame.x - 2 * inset || bounds.maxY - bounds.minY > frame.y - 2 * inset;
 }
 function viewBox(diagram) {
@@ -18634,9 +18638,9 @@ function routeOrthogonalAvoiding(source, target, obstacles, sourceAttach, target
   let sourceStub = clearance;
   let targetStub = clearance;
   const facingGap = sourceSide === "right" && targetSide === "left" ? end.x - start.x : sourceSide === "left" && targetSide === "right" ? start.x - end.x : sourceSide === "bottom" && targetSide === "top" ? end.y - start.y : sourceSide === "top" && targetSide === "bottom" ? start.y - end.y : undefined;
-  if (facingGap !== undefined && facingGap >= 0 && facingGap < 2 * clearance) {
-    sourceStub = facingGap / 2;
-    targetStub = facingGap / 2;
+  if (facingGap !== undefined && facingGap < 2 * clearance) {
+    sourceStub = Math.max(0, facingGap) / 2;
+    targetStub = Math.max(0, facingGap) / 2;
   }
   const s2 = stubOf(start, sourceSide, sourceStub);
   const e2 = stubOf(end, targetSide, targetStub);
@@ -18731,6 +18735,9 @@ function fitLabel(label, typography, defaultSize, padding) {
   let x = 0;
   let y = 0;
   for (const entry of label) {
+    if (entry.source.trim() === "") {
+      continue;
+    }
     const measured = measureLabel(entry.source, typography?.font ?? "", typography?.size ?? defaultSize);
     x = Math.max(x, measured.x + 2 * padding);
     y = Math.max(y, measured.y + 2 * padding);

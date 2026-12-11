@@ -26,6 +26,17 @@ describe('canvas frame', () => {
     expect(viewBox(diagramWith({}))).toBe('-16.00 -16.00 132.00 82.00');
   });
 
+  test('a negative or NaN frameInset counts as zero', () => {
+    const zero = diagramWith({ frameSize: { x: 400, y: 300 }, frameInset: 0 });
+    for (const frameInset of [-10, NaN]) {
+      const d = diagramWith({ frameSize: { x: 400, y: 300 }, frameInset });
+      expect(frameOverflow(d)).toBe(frameOverflow(zero));
+      expect(frameOverflowMessage(d)).toBe(frameOverflowMessage(zero));
+    }
+    // A negative inset must not enlarge the safe area: 100 wide in a 90 frame still overflows.
+    expect(frameOverflow(diagramWith({ frameSize: { x: 90, y: 300 }, frameInset: -10 }))).toBe(true);
+  });
+
   test('a frame size that is zero, negative, NaN or Infinity is treated as unset', () => {
     const unset = viewBox(diagramWith({}));
     const bad: Array<{ x: number; y: number }> = [

@@ -145,9 +145,9 @@ export function routeOrthogonalAvoiding(
         : sourceSide === 'bottom' && targetSide === 'top' ? end.y - start.y
           : sourceSide === 'top' && targetSide === 'bottom' ? start.y - end.y
             : undefined;
-  if (facingGap !== undefined && facingGap >= 0 && facingGap < 2 * clearance) {
-    sourceStub = facingGap / 2;
-    targetStub = facingGap / 2;
+  if (facingGap !== undefined && facingGap < 2 * clearance) {
+    sourceStub = Math.max(0, facingGap) / 2;
+    targetStub = Math.max(0, facingGap) / 2;
   }
   const s2 = stubOf(start, sourceSide, sourceStub);
   const e2 = stubOf(end, targetSide, targetStub);

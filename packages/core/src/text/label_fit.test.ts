@@ -58,4 +58,11 @@ describe('fitLabel', () => {
       y: 4 * 1.2 * 10 + 24,
     });
   });
+
+  test('blank entries are skipped', () => {
+    expect(fitLabel([{ source: '' }], { size: 10 }, 16, 12)).toEqual({ x: 0, y: 0 });
+    expect(fitLabel([{ source: '   ' }, { source: '\n' }], { size: 10 }, 16, 12)).toEqual({ x: 0, y: 0 });
+    expect(fitLabel([{ source: '' }, { source: 'ab' }], { size: 10 }, 16, 12))
+      .toEqual(fitLabel([{ source: 'ab' }], { size: 10 }, 16, 12));
+  });
 });

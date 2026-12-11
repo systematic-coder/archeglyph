@@ -157,7 +157,8 @@ export type CanvasStyle = Message<"archeglyph.style.v1.CanvasStyle"> & {
   /**
    * Safe-area inset between content and the frame edge. Does NOT move content:
    * content is always centred. Defines only a safe area, read only when
-   * frame_size is set; used to decide when to warn that content does not fit.
+   * frame_size is set; used to decide when to warn that content does not fit. Leave room for
+   * strokes and markers, which extend past the content bounds.
    *
    * @generated from field: optional double frame_inset = 6;
    */

@@ -169,7 +169,7 @@ export class LayoutEngineImpl implements LayoutEngine {
       }
       return { x: width, y: height };
     };
-    // The label only widens the default box, never shrinks it: a bare text
+    // The label (plus LABEL_PADDING per side) only widens the default box, never shrinks it: a bare text
     // bounding box is not a node, and the ELK branch never produces one.
     const nodeSize = (node: ResolvedNode): { x: number; y: number } => {
       if (node.layout?.size !== undefined) { return node.layout.size; }

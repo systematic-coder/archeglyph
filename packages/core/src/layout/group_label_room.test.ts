@@ -44,7 +44,7 @@ describe('a group is wide enough for its own label', () => {
     expect(result.value.groups['g'].size.x).toBe(fitLabel(label(LONG), typography(), 13, FONT_SIZE).x);
   });
 
-  test('labelRoom and the adapter agree on group padding for font size 20', async () => {
+  test('a group at font size 20 is its fitted label plus one font size per side', async () => {
     const big = () => create(TypographySchema, { size: 20 });
     const group = init(new ResolvedGroup(), {
       id: 'g', shape: {} as never, typography: big(), label: label(LONG),

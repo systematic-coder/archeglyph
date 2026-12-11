@@ -265,6 +265,12 @@ function validFrame(diagram: LaidOutDiagram): Vec2 | undefined {
   return ok ? size : undefined;
 }
 
+// An inset must be finite and non-negative; anything else counts as zero.
+function validInset(diagram: LaidOutDiagram): number {
+  const inset: number | undefined = diagram.canvas?.frameInset;
+  return inset !== undefined && Number.isFinite(inset) && inset > 0 ? inset : 0;
+}
+
 function viewBoxExtents(diagram: LaidOutDiagram): ViewBoxExtents {
   const bounds: ContentBounds | undefined = contentBounds(diagram);
   const frame: Vec2 | undefined = validFrame(diagram);
@@ -298,7 +304,7 @@ export function frameOverflowMessage(diagram: LaidOutDiagram): string | undefine
   const frame: Vec2 | undefined = validFrame(diagram);
   const size: Vec2 | undefined = contentSize(diagram);
   if (frame === undefined || size === undefined || !frameOverflow(diagram)) { return undefined; }
-  const inset: number = diagram.canvas?.frameInset ?? 0;
+  const inset: number = validInset(diagram);
   return `content ${r(size.x)}x${r(size.y)} exceeds the frame ${r(frame.x)}x${r(frame.y)} minus inset ${r(inset)}; the output is clipped`;
 }
 
@@ -308,7 +314,7 @@ export function frameOverflow(diagram: LaidOutDiagram): boolean {
   const frame: Vec2 | undefined = validFrame(diagram);
   const bounds: ContentBounds | undefined = contentBounds(diagram);
   if (frame === undefined || bounds === undefined) { return false; }
-  const inset: number = diagram.canvas?.frameInset ?? 0;
+  const inset: number = validInset(diagram);
   return bounds.maxX - bounds.minX > frame.x - 2 * inset
     || bounds.maxY - bounds.minY > frame.y - 2 * inset;
 }

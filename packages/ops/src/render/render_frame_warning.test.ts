@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { describe, expect, test } from 'bun:test';
-import { mkdtemp, writeFile } from 'node:fs/promises';
+import { afterAll, describe, expect, test } from 'bun:test';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadDiagram } from '@archeglyph/core/loaders';
@@ -26,8 +26,12 @@ const DIAGRAM = JSON.stringify({
   graph: { elements: { A: { label: [], tags: {} }, B: { label: [], tags: {} } }, edges: {} },
 });
 
+const dirs: string[] = [];
+afterAll(async () => { await Promise.all(dirs.map(d => rm(d, { recursive: true, force: true }))); });
+
 async function project(canvas?: unknown): Promise<{ dir: string; diagram: string }> {
   const dir = await mkdtemp(join(tmpdir(), 'archeglyph-frame-'));
+  dirs.push(dir);
   const diagram = join(dir, 'code.diag.json');
   await writeFile(diagram, DIAGRAM, 'utf8');
   if (canvas !== undefined) {

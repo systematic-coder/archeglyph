@@ -11,9 +11,8 @@ import { ResolvedNode } from '../resolver/resolved_node';
 import { ElkAdapterImpl } from './layout_adapter/impl';
 import { LayoutEngineImpl } from './layout_engine/impl';
 import { LayoutRequest } from './layout_request';
-import { DEFAULT_HEIGHT, DEFAULT_WIDTH } from './default_size';
+import { DEFAULT_HEIGHT, DEFAULT_WIDTH, LABEL_PADDING } from './default_size';
 import { fitLabel } from '../text/label_fit';
-import { LABEL_PADDING } from './default_size';
 import { ResolvedEdge } from '../resolver/resolved_edge';
 import { seedNewcomers } from './seed_newcomers';
 

@@ -4,7 +4,7 @@ import { measureLabel } from './font_metrics';
 
 /**
  * Size a label needs including padding on every side. Width and height are
- * each the maximum over all label entries. Returns {x: 0, y: 0} for no entries.
+ * each the maximum over all label entries. Blank entries are skipped. Returns {x: 0, y: 0} for no entries.
  * This does not apply any minimum node size.
  */
 export function fitLabel(
@@ -16,6 +16,7 @@ export function fitLabel(
   let x: number = 0;
   let y: number = 0;
   for (const entry of label) {
+    if (entry.source.trim() === '') { continue; }
     const measured = measureLabel(
       entry.source,
       typography?.font ?? '',

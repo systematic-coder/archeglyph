@@ -64,10 +64,15 @@ message Stylesheet {
 // `background` role, else transparent.
 message CanvasStyle {
   optional Color background = 1;
-  optional Vec2 viewport_size = 2;
-  optional double margin = 3;
+  // Fixed output frame. Unset: the frame is the content bounds plus a fixed pad.
+  optional Vec2 frame_size = 2;
+  // Padding the layout engine adds around the laid-out content.
+  optional double layout_padding = 3;
   optional double node_spacing = 4; // elkjs hint
   optional double edge_spacing = 5; // elkjs hint
+  // Space kept between content and the frame edge. Read only when frame_size
+  // is set.
+  optional double frame_inset = 6;
 }
 
 // ============================================================================

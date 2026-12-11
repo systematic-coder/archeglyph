@@ -51,6 +51,7 @@ import { LaidOutAnnotation } from '@archeglyph/core/layout/laid_out_annotation';
 import { LaidOutEdge } from '@archeglyph/core/layout/laid_out_edge';
 import { EdgeSection } from '@archeglyph/core/layout/edge_section';
 import type { Vec2 } from '@archeglyph/core/geometry/vec2';
+import { routeOrthogonalAvoiding } from '@archeglyph/core/layout/route_avoiding';
 
 import { captureSnapshot, pushUndoEntry, restoreFromSnapshot, type UndoEntry } from '../state/undo_log';
 import { applyStyleEditToStylesheet } from '../state/apply_style_edit';
@@ -777,6 +778,50 @@ describe('routeEdgeBetween', () => {
     expect(Number.isFinite(start.x)).toBe(true);
     expect(Number.isFinite(start.y)).toBe(true);
     expect(start).toEqual(end);
+  });
+});
+
+describe('orthogonal obstacle avoidance in the preview', () => {
+  const ortho = (id: string, source: string, target: string): LaidOutEdge =>
+    init(new LaidOutEdge(), {
+      id, source, target, sections: [],
+      layout: create(EdgeLayoutSchema, { routing: EdgeRouting.ROUTING_ORTHOGONAL }),
+    });
+  const pts = (ps: Vec2[]) => ps.map((p) => ({ x: p.x, y: p.y }));
+  const sBox = { minX: 0, minY: 0, maxX: 10, maxY: 10 };
+  const tBox = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+  const wall = { minX: 90, minY: -20, maxX: 110, maxY: 30 };
+
+  test('routeEdgeBetween routes ORTHOGONAL around the other bounds it is given', () => {
+    const e = ortho('e1', 's', 't');
+    const result = routeEdgeBetween(e, sBox, tBox, [wall]);
+    expect(pts(result)).toEqual(pts(routeOrthogonalAvoiding(sBox, tBox, [wall])));
+    expect(pts(result)).not.toEqual(pts(routeEdgeBetween(e, sBox, tBox)));
+  });
+
+  test('previewMove: the moved endpoint edge routes around a non-endpoint element', () => {
+    const s = node('s', vec2(0, 0), vec2(10, 10));
+    const t = node('t', vec2(200, 100), vec2(10, 10));
+    const w = node('w', vec2(90, -20), vec2(20, 50));
+    const e = ortho('e1', 's', 't');
+    const geometry = geometryFrom(diagram({ nodes: [s, t, w], edges: [e] }));
+    const preview = previewMove(geometry, { refs: [{ kind: 'node', id: 't' }], delta: vec2(0, -100) });
+    const got = preview.edges.find((x) => x.id === 'e1')!.points;
+    const movedT = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+    expect(pts(got)).toEqual(pts(routeOrthogonalAvoiding(sBox, movedT, [wall])));
+    expect(pts(got)).not.toEqual(pts(routeEdgeBetween(e, sBox, movedT)));
+  });
+
+  test('previewMove: an ancestor group of an endpoint is not an obstacle', () => {
+    const g = group('g', vec2(-50, -50), vec2(400, 200));
+    const s = node('s', vec2(0, 0), vec2(10, 10), 'g');
+    const t = node('t', vec2(200, 100), vec2(10, 10));
+    const e = ortho('e1', 's', 't');
+    const geometry = geometryFrom(diagram({ nodes: [s, t], groups: [g], edges: [e] }));
+    const preview = previewMove(geometry, { refs: [{ kind: 'node', id: 't' }], delta: vec2(0, -100) });
+    const got = preview.edges.find((x) => x.id === 'e1')!.points;
+    const movedT = { minX: 200, minY: 0, maxX: 210, maxY: 10 };
+    expect(pts(got)).toEqual(pts(routeEdgeBetween(e, sBox, movedT)));
   });
 });
 

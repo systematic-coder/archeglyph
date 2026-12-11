@@ -1,16 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { readFile, writeFile } from 'node:fs/promises';
+import { Effect } from 'effect';
 import { relative, resolve } from 'node:path';
 import { ChangeType, DeltaSchema, type Delta } from '@archeglyph/proto/gen/content_pb';
 import { toJson } from '@archeglyph/proto/util/json';
 import { init } from '@archeglyph/proto/util/init';
 import { loadDiagram } from '@archeglyph/core/loaders';
 import { diff } from '@archeglyph/core/diff';
-import type { Operation, OpContext } from '../op';
+import { effectOp, type Operation, type OpContext } from '../op';
+import { failFor } from '../op_error';
+import { readText, writeText, fromResultPromise } from '../op_effect';
 import { type DiffParams, diffParamsSchema } from './diff_params';
 import { DiffCounts, DiffOutput } from './diff_output';
-import { DiffOpError } from './diff_op_error';
+
+const fail = failFor('diff');
 
 interface Changed {
   changeType: ChangeType;
@@ -33,16 +36,13 @@ function line(label: string, counts: DiffCounts): string | undefined {
     : `${label}: +${counts.added} -${counts.deleted} ~${counts.modified}`;
 }
 
-async function read(path: string, ctx: OpContext) {
-  const text = await readFile(resolve(ctx.projectRoot, path), 'utf8');
-  const result = await loadDiagram(text);
-  if (result.kind === 'err') {
-    throw init(new DiffOpError(), { stage: 'load', cause: result.error });
-  }
-  return result.value;
-}
+const read = (path: string, ctx: OpContext) =>
+  Effect.gen(function* () {
+    const text = yield* readText(fail, 'load', resolve(ctx.projectRoot, path));
+    return yield* fromResultPromise(fail, 'load', () => loadDiagram(text));
+  });
 
-export const diffOp: Operation<DiffParams, DiffOutput> = {
+export const diffOp: Operation<DiffParams, DiffOutput> = effectOp<DiffParams, DiffOutput>({
   name: 'diff',
   description: 'Compare two diagram files and emit the change set between them',
   params: diffParamsSchema as unknown as Operation<DiffParams, DiffOutput>['params'],
@@ -59,9 +59,9 @@ export const diffOp: Operation<DiffParams, DiffOutput> = {
   // failure: a tool that exits non-zero on every pull request teaches people to
   // ignore it. A gate belongs behind an explicit flag, as git's own --exit-code is.
   exitCode: () => 0,
-  async execute(params: DiffParams, ctx: OpContext): Promise<DiffOutput> {
-    const base = await read(params.base, ctx);
-    const target = await read(params.target, ctx);
+  run: Effect.fn('diff.run')(function* (params: DiffParams, ctx: OpContext) {
+    const base = yield* read(params.base, ctx);
+    const target = yield* read(params.target, ctx);
 
     const delta: Delta = diff(base, target, { includeUnchanged: params.includeUnchanged === true });
 
@@ -74,7 +74,7 @@ export const diffOp: Operation<DiffParams, DiffOutput> = {
     let outPath: string | undefined;
     if (params.out !== undefined) {
       const absolute = resolve(ctx.projectRoot, params.out);
-      await writeFile(absolute, `${toJson(DeltaSchema, delta)}\n`, 'utf8');
+      yield* writeText(fail, 'write', absolute, `${toJson(DeltaSchema, delta)}\n`);
       // A target outside the project relativises to a stack of `..`, which is
       // harder to read than the path the user typed.
       const nearby = relative(ctx.projectRoot, absolute);
@@ -95,5 +95,5 @@ export const diffOp: Operation<DiffParams, DiffOutput> = {
       changed,
       outPath,
     });
-  },
-};
+  }),
+});

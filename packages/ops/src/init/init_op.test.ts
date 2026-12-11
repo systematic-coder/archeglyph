@@ -1,11 +1,39 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { Effect } from 'effect';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { it, tmpDir } from '../../../../test/lib/effect';
 import { createOpContext } from '../op';
+import { OpError } from '../op_error';
 import { initOp } from './op';
+
+describe('init error channel', () => {
+  it.effect('a second init of the same name fails with stage exists', () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpDir();
+      const ctx = createOpContext(dir);
+      yield* Effect.promise(() => initOp.execute({ name: 'twice' }, ctx));
+      const err = yield* Effect.flip(initOp.run!({ name: 'twice' }, ctx));
+      expect(err).toBeInstanceOf(OpError);
+      expect(err.op).toBe('init');
+      expect(err.stage).toBe('exists');
+      expect(err.message).toBe('exists');
+    }),
+  );
+
+  it.effect('writing into a missing project root fails with stage write', () =>
+    Effect.gen(function* () {
+      const dir = yield* tmpDir();
+      const err = yield* Effect.flip(initOp.run!({ name: 'nowhere' }, createOpContext(join(dir, 'missing'))));
+      expect(err).toBeInstanceOf(OpError);
+      expect(err.op).toBe('init');
+      expect(err.stage).toBe('write');
+    }),
+  );
+});
 
 describe('init scaffolds something you can see', () => {
   let scratch: string;

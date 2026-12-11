@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { readFile } from 'node:fs/promises';
+import { Effect } from 'effect';
 import { resolve } from 'node:path';
-import type { Operation, OpContext } from '../op';
+import { effectOp, type Operation, type OpContext } from '../op';
+import { failFor } from '../op_error';
+import { readText, fromResultPromise } from '../op_effect';
 import { loadDiagram, loadStylesheet, loadTheme } from '@archeglyph/core/loaders';
 import { DiagramSchema } from '@archeglyph/proto/gen/content_pb';
 import { StylesheetSchema } from '@archeglyph/proto/gen/style_pb';
@@ -10,47 +12,34 @@ import { ThemeSchema } from '@archeglyph/proto/gen/theme_pb';
 import { toJson } from '@archeglyph/proto/util/json';
 import { type FormatParams, formatParamsSchema } from './format_params';
 import { FormatOutput } from './format_output';
-import { FormatOpError } from './format_op_error';
 import { init } from '@archeglyph/proto/util/init';
 
-export const formatOp: Operation<FormatParams, FormatOutput> = {
+const fail = failFor('format');
+
+export const formatOp: Operation<FormatParams, FormatOutput> = effectOp<FormatParams, FormatOutput>({
   name: 'format',
   description: 'Pretty-print a diagram, stylesheet, or theme file as canonical JSON',
   params: formatParamsSchema as unknown as Operation<FormatParams, FormatOutput>['params'],
   format: (o) => o.json,
   exitCode: (_o) => 0,
-  async execute(params: FormatParams, ctx: OpContext): Promise<FormatOutput> {
+  run: Effect.fn('format.run')(function* (params: FormatParams, ctx: OpContext) {
     const absPath = resolve(ctx.projectRoot, params.file);
-    const text = await readFile(absPath, 'utf8').catch((err) => {
-      throw init(new FormatOpError(), { stage: 'dispatch', cause: err });
-    });
+    const text = yield* readText(fail, 'dispatch', absPath);
 
     let json: string;
     if (params.file.endsWith('.diag.json')) {
-      const result = await loadDiagram(text);
-      if (result.kind === 'err') {
-        throw init(new FormatOpError(), { stage: 'parse', cause: result.error });
-      }
-      json = toJson(DiagramSchema, result.value);
+      const diagram = yield* fromResultPromise(fail, 'parse', () => loadDiagram(text));
+      json = toJson(DiagramSchema, diagram);
     } else if (params.file.endsWith('.style.json')) {
-      const result = await loadStylesheet(text);
-      if (result.kind === 'err') {
-        throw init(new FormatOpError(), { stage: 'parse', cause: result.error });
-      }
-      json = toJson(StylesheetSchema, result.value);
+      const stylesheet = yield* fromResultPromise(fail, 'parse', () => loadStylesheet(text));
+      json = toJson(StylesheetSchema, stylesheet);
     } else if (params.file.endsWith('.theme.json')) {
-      const result = await loadTheme(text);
-      if (result.kind === 'err') {
-        throw init(new FormatOpError(), { stage: 'parse', cause: result.error });
-      }
-      json = toJson(ThemeSchema, result.value);
+      const theme = yield* fromResultPromise(fail, 'parse', () => loadTheme(text));
+      json = toJson(ThemeSchema, theme);
     } else {
-      throw init(new FormatOpError(), {
-        stage: 'dispatch',
-        cause: new Error(`unrecognised extension: ${params.file}`),
-      });
+      return yield* Effect.fail(fail('dispatch', new Error(`unrecognised extension: ${params.file}`)));
     }
 
     return init(new FormatOutput(), { json });
-  },
-};
+  }),
+});

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: MPL-2.0
 
 import { describe, expect, test } from 'bun:test';
+import { Effect } from 'effect';
 import { mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DeltaSchema } from '@archeglyph/proto/gen/content_pb';
 import { fromJson } from '@archeglyph/proto/util/json';
 
+import { it } from '../../../../test/lib/effect';
 import { createOpContext } from '../op';
+import { OpError } from '../op_error';
 import { diffOp } from './op';
 import { REGISTRY } from '../registry';
 
@@ -100,4 +103,15 @@ describe('diff op', () => {
     const attempt = diffOp.execute({ base: 'examples/nope.diag.json', target: AFTER }, ctx);
     await expect(attempt).rejects.toThrow();
   });
+
+  it.effect('a bad path fails with an OpError at the load stage', () =>
+    Effect.gen(function* () {
+      const err = yield* Effect.flip(
+        diffOp.run!({ base: 'examples/nope.diag.json', target: AFTER }, ctx),
+      );
+      expect(err).toBeInstanceOf(OpError);
+      expect(err.op).toBe('diff');
+      expect(err.stage).toBe('load');
+    }),
+  );
 });

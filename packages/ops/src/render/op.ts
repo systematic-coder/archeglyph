@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Effect } from 'effect';
+import { Effect, Layer } from 'effect';
 import { resolve } from 'node:path';
 import type { Stylesheet } from '@archeglyph/proto/gen/style_pb';
 import type { Delta } from '@archeglyph/proto/gen/content_pb';
@@ -12,10 +12,9 @@ import { renderPipelineDetailedE } from '@archeglyph/core/pipeline';
 import { seedComponentBindings } from '@archeglyph/core/resolver/seed_bindings';
 import { create } from '@bufbuild/protobuf';
 import { StylesheetSchema } from '@archeglyph/proto/gen/style_pb';
-import { LayoutEngineImpl } from '@archeglyph/core/layout/layout_engine';
-import { ElkAdapterImpl } from '@archeglyph/core/layout/layout_adapter';
-import { LayoutEngineService, engineFromPromise } from '@archeglyph/core/layout/layout_service';
-import { acquireNodeElk } from '@archeglyph/core/layout/elk_host_node';
+import { LayoutEngineLive } from '@archeglyph/core/layout/layout_engine';
+import { ElkAdapterLive } from '@archeglyph/core/layout/layout_adapter';
+import { ElkNodeLive } from '@archeglyph/core/layout/elk_host_node';
 import { type RenderParams, renderParamsSchema } from './render_params';
 import { RenderOutput } from './render_output';
 import { deriveDefaultStylePath, deriveOutPath } from '../style_path';
@@ -62,14 +61,11 @@ const renderBody = Effect.fn('render.run')(function* (params: RenderParams, ctx:
     ? seedComponentBindings(diagram, stylesheet ?? create(StylesheetSchema, { schemaVersion: STYLE_SCHEMA_VERSION }), themes.get('default'))
     : stylesheet;
 
-  // TODO(effect): P4 replaces this with the LayoutEngineLive layer.
-  const elk = yield* acquireNodeElk;
-  const engine = engineFromPromise(new LayoutEngineImpl(new ElkAdapterImpl(elk)));
   // REVIEWED BEHAVIOUR CHANGE: the pipeline's stage and detail are passed as
   // `<stage>: <detail>`; the stage is not repeated by the wrapping OpError.
   const detailed = yield* renderPipelineDetailedE(diagram, seeded, themes, delta).pipe(
     Effect.mapError((e) => fail(e.stage, new Error(e.detail ?? e.stage))),
-    Effect.provideService(LayoutEngineService, engine),
+    Effect.provide(Layer.provide(LayoutEngineLive, Layer.provide(ElkAdapterLive, ElkNodeLive))),
   );
   if (detailed.frameMessage !== undefined) { ctx.logger.warn(detailed.frameMessage); }
 

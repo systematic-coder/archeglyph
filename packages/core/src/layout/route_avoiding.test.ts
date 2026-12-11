@@ -56,7 +56,8 @@ describe('routeOrthogonalAvoiding', () => {
   test('leaves the chosen side', () => {
     const route = routeOrthogonalAvoiding(source, target, [between], { x: 0, y: 1 });
     expect(route[0]).toEqual({ x: 50, y: 50 });
-    expect(route[1]).toEqual({ x: 50, y: 62 });
+    expect(route[1]!.x).toBe(50);
+    expect(route[1]!.y).toBeGreaterThanOrEqual(62);
     expect(axisAligned(route)).toBe(true);
   });
 

@@ -252,9 +252,9 @@ export class ElkAdapterImpl implements LayoutAdapter {
         layoutOptions['org.eclipse.elk.spacing.edgeNode'] = String(diagram.canvas.edgeSpacing);
       }
       if (diagram.canvas?.layoutPadding !== undefined) {
-        const margin: string = String(diagram.canvas.layoutPadding);
+        const padding: string = String(diagram.canvas.layoutPadding);
         // ELK's padding option uses its named-side string representation.
-        layoutOptions['org.eclipse.elk.padding'] = `[top=${margin},left=${margin},bottom=${margin},right=${margin}]`;
+        layoutOptions['org.eclipse.elk.padding'] = `[top=${padding},left=${padding},bottom=${padding},right=${padding}]`;
       }
 
       const elkGraph: ElkGraph = {

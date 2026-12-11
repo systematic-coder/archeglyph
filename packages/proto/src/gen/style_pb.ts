@@ -155,8 +155,9 @@ export type CanvasStyle = Message<"archeglyph.style.v1.CanvasStyle"> & {
   edgeSpacing?: number | undefined;
 
   /**
-   * Space kept between content and the frame edge. Read only when frame_size
-   * is set.
+   * Safe-area inset between content and the frame edge. Does NOT move content:
+   * content is always centred. Defines only a safe area, read only when
+   * frame_size is set; used to decide when to warn that content does not fit.
    *
    * @generated from field: optional double frame_inset = 6;
    */

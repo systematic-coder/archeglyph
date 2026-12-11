@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: MPL-2.0
 
-import { Effect } from 'effect';
+import { Cause, Effect, Exit } from 'effect';
 import { watch } from 'node:fs';
 import { resolve } from 'node:path';
 import { effectOp, type Operation, type OpContext } from '../op';
-import { failFor, type OpError } from '../op_error';
+import { describeError, failFor, type OpError } from '../op_error';
 import { type WatchParams, watchParamsSchema } from './watch_params';
 import { WatchOutput } from './watch_output';
-import { renderOp } from '../render/op';
+import { renderEffect } from '../render/op';
 import { RenderParams } from '../render/render_params';
 import { init } from '@archeglyph/proto/util/init';
 
@@ -27,10 +27,7 @@ export const watchOp: Operation<WatchParams, WatchOutput> = effectOp<WatchParams
       out: params.out,
     });
 
-    yield* Effect.tryPromise({
-      try: () => renderOp.execute(renderParams, ctx),
-      catch: (e) => fail('initial_render', e),
-    });
+    yield* renderEffect(renderParams, ctx).pipe(Effect.mapError((e) => fail('initial_render', e)));
     let cyclesCompleted = 1;
 
     const watchPaths: string[] = [resolve(ctx.projectRoot, params.diagram)];
@@ -49,14 +46,11 @@ export const watchOp: Operation<WatchParams, WatchOutput> = effectOp<WatchParams
         resume(Effect.succeed(init(new WatchOutput(), { cyclesCompleted, path: params.diagram })));
       };
 
-      const onSettle = async () => {
-        try {
-          await renderOp.execute(renderParams, ctx);
-          cyclesCompleted += 1;
-        } catch (err) {
-          ctx.logger.error(String(err));
-        }
-      };
+      const onSettle = () =>
+        Effect.runPromiseExit(renderEffect(renderParams, ctx)).then((exit) => {
+          if (Exit.isFailure(exit)) ctx.logger.error(describeError(Cause.squash(exit.cause)));
+          else cyclesCompleted += 1;
+        });
 
       const onEvent = () => {
         if (debounceTimer !== undefined) clearTimeout(debounceTimer);

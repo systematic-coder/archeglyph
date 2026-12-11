@@ -15,7 +15,8 @@ it.effect('missing diagram fails with an initial_render OpError', () =>
     expect(err).toBeInstanceOf(OpError);
     expect(err.op).toBe('watch');
     expect(err.stage).toBe('initial_render');
-    expect(err.cause).toBeInstanceOf(Error);
-    expect((err.cause as Error).message).toContain('ENOENT');
+    expect(err.cause).toBeInstanceOf(OpError);
+    expect((err.cause as OpError).op).toBe('render');
+    expect((err.cause as OpError).message).toContain('ENOENT');
   }),
 );

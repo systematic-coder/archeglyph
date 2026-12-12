@@ -17845,6 +17845,7 @@ function buildMarker(id, w, h, refX, refY, body) {
   return `<marker id="${id}" markerWidth="${w}" markerHeight="${h}" refX="${refX}" refY="${refY}" orient="auto">${body}</marker>`;
 }
 // packages/core/src/renderer/svg_renderer/impl.ts
+var parentAttr = (parent) => parent === undefined || parent === "" ? "" : ` data-parent="${escapeXml(parent)}"`;
 var GROUP_LABEL_PADDING = 12;
 function groupLabelPlacement(group) {
   const size = group.typography.size ?? 13;
@@ -17969,7 +17970,7 @@ class SvgRendererImpl {
       const placement = groupLabelPlacement(group);
       const labelTypography = group.typography.align !== undefined ? group.typography : create(TypographySchema, { ...group.typography, align: placement.align });
       const labelSvg = textElement(groupLabel(group), labelTypography, placement.anchor, group.isSuperNode);
-      groupsSvg += `<g id="group-${escapeXml(group.id)}" data-element-id="${escapeXml(group.id)}" data-kind="group">${shape}${labelSvg}</g>`;
+      groupsSvg += `<g id="group-${escapeXml(group.id)}" data-element-id="${escapeXml(group.id)}" data-kind="group"${parentAttr(group.parentGroup)}>${shape}${labelSvg}</g>`;
     }
     let nodesSvg = "";
     for (const node of sortedNodes) {
@@ -17978,7 +17979,7 @@ class SvgRendererImpl {
       const centerY = node.position.y + node.size.y / 2;
       const center = create(Vec2Schema, { x: centerX, y: centerY });
       const labelSvg = textElement(node.label, node.typography, center, true);
-      nodesSvg += `<g id="node-${escapeXml(node.id)}" data-element-id="${escapeXml(node.id)}" data-kind="node">${shape}${labelSvg}</g>`;
+      nodesSvg += `<g id="node-${escapeXml(node.id)}" data-element-id="${escapeXml(node.id)}" data-kind="node"${parentAttr(node.parentGroup)}>${shape}${labelSvg}</g>`;
     }
     let edgesSvg = "";
     for (const edge of sortedEdges) {
@@ -17996,7 +17997,7 @@ class SvgRendererImpl {
         x: (edge.sections[0].startPoint.x + edge.sections[0].endPoint.x) / 2,
         y: (edge.sections[0].startPoint.y + edge.sections[0].endPoint.y) / 2
       }), true) : "";
-      edgesSvg += `<g id="edge-${escapeXml(edge.id)}" data-element-id="${escapeXml(edge.id)}" data-kind="edge">${hitStroke}${visiblePath}${labelSvg}</g>`;
+      edgesSvg += `<g id="edge-${escapeXml(edge.id)}" data-element-id="${escapeXml(edge.id)}" data-kind="edge" data-source="${escapeXml(edge.source)}" data-target="${escapeXml(edge.target)}">${hitStroke}${visiblePath}${labelSvg}</g>`;
     }
     let annotationsSvg = "";
     for (const ann of sortedAnnotations) {

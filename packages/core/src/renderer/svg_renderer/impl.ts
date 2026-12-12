@@ -25,6 +25,10 @@ import { type LaidOutNode } from '../../layout/laid_out_node';
 import { calloutSections } from '../../layout/callout_line/impl';
 import { RenderError } from '../render_error';
 import { arrowMarkers, backgroundRect, edgePath, escapeXml, glyphMarks, glyphPatternOf, glyphPatterns, lineStrokeAttrs, shapePath, textElement, viewBox } from '../svg_painter';
+
+/** `data-parent` names the direct parent group; absent for top-level elements. */
+const parentAttr = (parent: string | undefined): string =>
+  parent === undefined || parent === '' ? '' : ` data-parent="${escapeXml(parent)}"`;
 import { init } from '@archeglyph/proto/util/init';
 
 /**
@@ -180,7 +184,7 @@ export class SvgRendererImpl implements SvgRenderer {
         ? group.typography
         : create(TypographySchema, { ...group.typography, align: placement.align });
       const labelSvg: string = textElement(groupLabel(group), labelTypography, placement.anchor, group.isSuperNode);
-      groupsSvg += `<g id="group-${escapeXml(group.id)}" data-element-id="${escapeXml(group.id)}" data-kind="group">${shape}${labelSvg}</g>`;
+      groupsSvg += `<g id="group-${escapeXml(group.id)}" data-element-id="${escapeXml(group.id)}" data-kind="group"${parentAttr(group.parentGroup)}>${shape}${labelSvg}</g>`;
     }
 
     let nodesSvg: string = '';
@@ -190,7 +194,7 @@ export class SvgRendererImpl implements SvgRenderer {
       const centerY: number = node.position.y + node.size.y / 2;
       const center: Vec2 = create(Vec2Schema, { x: centerX, y: centerY });
       const labelSvg: string = textElement(node.label, node.typography, center, true);
-      nodesSvg += `<g id="node-${escapeXml(node.id)}" data-element-id="${escapeXml(node.id)}" data-kind="node">${shape}${labelSvg}</g>`;
+      nodesSvg += `<g id="node-${escapeXml(node.id)}" data-element-id="${escapeXml(node.id)}" data-kind="node"${parentAttr(node.parentGroup)}>${shape}${labelSvg}</g>`;
     }
 
     let edgesSvg: string = '';
@@ -222,7 +226,7 @@ export class SvgRendererImpl implements SvgRenderer {
             true,
           )
         : '';
-      edgesSvg += `<g id="edge-${escapeXml(edge.id)}" data-element-id="${escapeXml(edge.id)}" data-kind="edge">${hitStroke}${visiblePath}${labelSvg}</g>`;
+      edgesSvg += `<g id="edge-${escapeXml(edge.id)}" data-element-id="${escapeXml(edge.id)}" data-kind="edge" data-source="${escapeXml(edge.source)}" data-target="${escapeXml(edge.target)}">${hitStroke}${visiblePath}${labelSvg}</g>`;
     }
 
     let annotationsSvg: string = '';
